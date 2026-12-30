@@ -1,0 +1,298 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPERADMIN
+  HEADCOACH
+  COACH
+  STUDENT_PARENT
+}
+
+enum AgeCategory {
+  AGE_4_9
+  AGE_10_15
+  AGE_16_18
+  AGE_19_PLUS
+}
+
+enum FeeStatus {
+  PENDING
+  PAID
+  EXPIRED
+}
+
+enum DurationUnit {
+  DAYS
+  MONTHS
+}
+
+/// How the parent said they'd pay.
+enum PaymentMode {
+  ONLINE
+  OFFLINE
+}
+
+/// How a fee was actually paid.
+enum PaymentMethod {
+  ONLINE
+  CASH
+  UPI
+  CARD
+  BANK
+  OTHER
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+}
+
+enum OtpPurpose {
+  LOGIN
+  RESET_PASSWORD
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  /// Normalised to +<country><number>, e.g. +919876543210. Used for OTP login and password reset.
+  phone        String?  @unique
+  /// Display name for staff accounts (players use Student.name).
+  name         String?
+  passwordHash String
+  role         Role
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  student Student?
+  coach   Coach?
+}
+
+model Student {
+  id            String      @id @default(cuid())
+  userId        String?     @unique
+  name          String
+  phone         String?
+  dateOfBirth   DateTime?
+  ageCategory   AgeCategory
+  guardianName  String?
+  guardianPhone String?
+  medicalNotes  String?
+  /// When the parent/guardian (or adult player) agreed to the academy storing these details.
+  consentAt     DateTime?
+  /// Whether photos of this player may be posted in the gallery / socials.
+  photoConsent  Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  user          User?               @relation(fields: [userId], references: [id])
+  fees          FeePayment[]
+  reviews       PerformanceReview[]
+  marks         LeaderboardMark[]
+  attendance    Attendance[]
+  registrations Registration[]
+}
+
+model Coach {
+  id         String        @id @default(cuid())
+  userId     String        @unique
+  name       String
+  phone      String?
+  /// Squads this coach looks after — set by the Super Admin or Head Coach.
+  categories AgeCategory[] @default([])
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+/// Membership plans — managed by the Super Admin.
+model Plan {
+  id            String       @id @default(cuid())
+  name          String
+  /// Price in whole rupees. 0 = free.
+  price         Int
+  durationValue Int
+  durationUnit  DurationUnit @default(MONTHS)
+  note          String?
+  /// Short badge such as "Popular" or "Best value".
+  tag           String?
+  /// Free trials are only offered to players who have never registered.
+  isTrial       Boolean      @default(false)
+  active        Boolean      @default(true)
+  sortOrder     Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  registrations Registration[]
+}
+
+model Registration {
+  id                 String      @id @default(cuid())
+  studentId          String
+  planId             String?
+  /// Plan name and price are copied at sign-up, so later price changes don't rewrite history.
+  plan               String
+  amount             Int
+  paymentMode        PaymentMode @default(OFFLINE)
+  confirmed          Boolean     @default(false)
+  confirmedAt        DateTime?
+  /// Set when the registration is confirmed: the membership runs from startsAt until endsAt.
+  startsAt           DateTime?
+  endsAt             DateTime?
+  whatsappRedirected Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+
+  student Student      @relation(fields: [studentId], references: [id])
+  planRef Plan?        @relation(fields: [planId], references: [id])
+  fees    FeePayment[]
+}
+
+model FeePayment {
+  id              String         @id @default(cuid())
+  studentId       String
+  registrationId  String?
+  amount          Int
+  plan            String
+  status          FeeStatus      @default(PENDING)
+  method          PaymentMethod?
+  paidAt          DateTime?
+  dueDate         DateTime?
+  /// Razorpay order id while an online payment is in progress.
+  providerOrderId String?        @unique
+  /// Razorpay payment id, or a receipt / UPI reference recorded by the admin.
+  providerRef     String?
+  createdAt       DateTime       @default(now())
+
+  student      Student       @relation(fields: [studentId], references: [id])
+  registration Registration? @relation(fields: [registrationId], references: [id])
+}
+
+/// One-time codes sent by SMS. Only a hash of the code is stored.
+model Otp {
+  id         String     @id @default(cuid())
+  phone      String
+  purpose    OtpPurpose
+  codeHash   String
+  attempts   Int        @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([phone, purpose, createdAt])
+}
+
+model PerformanceReview {
+  id        String   @id @default(cuid())
+  studentId String
+  /// User id of the coach / head coach / admin who wrote it.
+  coachId   String
+  /// 0–10.
+  rating    Int
+  comment   String?
+  matchId   String?
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+model LeaderboardMark {
+  id        String      @id @default(cuid())
+  studentId String
+  /// User id of the staff member who awarded the marks.
+  coachId   String
+  marks     Int
+  /// Optional reason, e.g. "Goal", "Training effort".
+  note      String?
+  category  AgeCategory
+  createdAt DateTime    @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+/// One row per player per training day.
+model Attendance {
+  id         String      @id @default(cuid())
+  studentId  String
+  /// Training day (time part is always 00:00 UTC).
+  date       DateTime    @db.Date
+  present    Boolean
+  category   AgeCategory
+  markedById String
+  updatedAt  DateTime    @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, date])
+  @@index([category, date])
+}
+
+model Match {
+  id            String       @id @default(cuid())
+  title         String
+  opponent      String
+  venue         String
+  matchDate     DateTime
+  /// Which squad is playing (optional).
+  category      AgeCategory?
+  /// Lansa listed first (home) or second (away) on the scorecard.
+  isHome        Boolean      @default(true)
+  status        MatchStatus  @default(SCHEDULED)
+  ourScore      Int?
+  theirScore    Int?
+  /// Short match report shown on the public scorecard.
+  summary       String?
+  motmStudentId String?
+  posterUrl     String?
+  details       String?
+  createdById   String?
+  createdAt     DateTime     @default(now())
+
+  goals MatchGoal[]
+}
+
+/// A Lansa goal. The scorer's name is copied so the scorecard survives player changes.
+model MatchGoal {
+  id        String  @id @default(cuid())
+  matchId   String
+  studentId String?
+  name      String
+  minute    Int?
+  penalty   Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
+
+/// A gallery album, e.g. "Training sessions" or "U-15 Cup 2026".
+model GalleryAlbum {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  items GalleryItem[]
+}
+
+model GalleryItem {
+  id            String   @id @default(cuid())
+  albumId       String?
+  /// Optional caption.
+  title         String
+  imageUrl      String
+  /// Cloudinary public id, used to delete the file.
+  publicId      String?
+  createdByRole Role
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  album GalleryAlbum? @relation(fields: [albumId], references: [id], onDelete: SetNull)
+
+  @@index([albumId, createdAt])
+}
