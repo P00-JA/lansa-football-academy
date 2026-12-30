@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUp, Camera, CameraOff, Check, HeartPulse, KeyRound, Loader2, LogOut, MessageCircle, Pencil, Phone, RotateCcw, Search } from 'lucide-react';
+import { ArrowUp, Camera, CameraOff, Check, HeartPulse, KeyRound, Loader2, LogOut, MessageCircle, Pencil, Phone, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { admin } from '../lib/api';
 import { formatDate } from '../lib/plans';
 import { SQUAD_BY_CATEGORY, ageFromDob, categoryForAge, formatPrice } from '../data';
@@ -70,8 +70,23 @@ function LeaveForm({ p, busy, onLeave, onCancel }) {
   );
 }
 
+function EraseForm({ p, busy, onErase, onCancel }) {
+  const [name, setName] = useState('');
+  return (
+    <form className="admin-panel" onSubmit={(e) => { e.preventDefault(); onErase(name); }}>
+      <b>Delete {p.name} for good?</b>
+      <p className="muted small">This removes their login, contact details, medical notes, attendance, marks, feedback and enquiry, and takes their name off scorecards. Paid fees stay in your accounts without a name. Unpaid fees are removed. This can’t be undone.</p>
+      <Field label={`Type “${p.name}” to confirm`}><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>
+      <div className="admin-panel-actions">
+        <button type="button" className="btn btn-line" onClick={onCancel}>Cancel</button>
+        <button className="btn btn-gold" disabled={busy || name.trim().toLowerCase() !== p.name.trim().toLowerCase()}>Delete for good</button>
+      </div>
+    </form>
+  );
+}
+
 function PlayerCard({ p, onChanged }) {
-  const [mode, setMode] = useState(null); // 'edit' | 'leave'
+  const [mode, setMode] = useState(null); // 'edit' | 'leave' | 'erase'
   const [secret, setSecret] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -100,7 +115,7 @@ function PlayerCard({ p, onChanged }) {
         <div className="admin-panel">
           <p><ArrowUp size={16} /> {p.name} is {p.age} now. Move up to <b>{SQUAD_BY_CATEGORY[p.moveUpTo]}</b>?</p>
           <div className="admin-actions">
-            <button className="btn btn-gold" disabled={busy} onClick={() => act(() => admin.movePlayerUp(p.id, true), () => onChanged(p))}><Check size={16} /> Move up</button>
+            <button className="btn btn-gold" disabled={busy} onClick={() => act(() => admin.movePlayerUp(p.id, true), () => onChanged({ moved: p }))}><Check size={16} /> Move up</button>
             <button className="btn btn-line" disabled={busy} onClick={() => act(() => admin.movePlayerUp(p.id, false))}>Keep in this squad</button>
           </div>
         </div>
@@ -118,12 +133,18 @@ function PlayerCard({ p, onChanged }) {
 
       {secret && <TempPassword email={p.user.email} password={secret} who="the family" onClose={() => setSecret(null)} />}
       {err && <div className="form-error" role="alert">{err}</div>}
-      {mode === 'leave' ? <LeaveForm p={p} busy={busy} onCancel={() => setMode(null)} onLeave={(cancelFees) => act(() => admin.playerLeft(p.id, cancelFees))} /> : (
+      {mode === 'erase' ? <EraseForm p={p} busy={busy} onCancel={() => setMode(null)} onErase={(name) => act(() => admin.erasePlayer(p.id, name), (x) => onChanged({ erased: { ...x, name: p.name } }))} />
+        : mode === 'leave' ? <LeaveForm p={p} busy={busy} onCancel={() => setMode(null)} onLeave={(cancelFees) => act(() => admin.playerLeft(p.id, cancelFees))} /> : (
         <div className="admin-actions">
           {p.phone && <a className="btn btn-line" href={`tel:${p.phone}`}><Phone size={16} /> Call</a>}
           {p.phone && <a className="btn btn-line" href={waLink(p.phone)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a>}
           {p.leftAt
-            ? <button className="btn btn-gold" disabled={busy} onClick={() => act(() => admin.playerRejoined(p.id))}><RotateCcw size={16} /> Bring back</button>
+            ? (
+              <>
+                <button className="btn btn-gold" disabled={busy} onClick={() => act(() => admin.playerRejoined(p.id))}><RotateCcw size={16} /> Bring back</button>
+                <button className="btn btn-line" onClick={() => setMode('erase')}><Trash2 size={16} /> Delete for good</button>
+              </>
+            )
             : (
               <>
                 <button className="btn btn-line" onClick={() => setMode('edit')}><Pencil size={16} /> Edit</button>
@@ -142,6 +163,7 @@ export default function PlayersList({ left = false, onChanged }) {
   const state = useLoad(() => admin.players(left), [left]);
   const [q, setQ] = useState('');
   const [moved, setMoved] = useState(null);
+  const [erased, setErased] = useState(null);
   const find = q.trim().toLowerCase();
   const digits = find.replace(/\D/g, '');
   const rows = (state.data || [])
@@ -151,6 +173,13 @@ export default function PlayersList({ left = false, onChanged }) {
 
   return (
     <>
+      {erased && (
+        <div className="temp-pw" role="status">
+          <b>{erased.name} has been deleted</b>
+          <p className="muted small">{erased.keptPayments ? `${erased.keptPayments} paid fee${erased.keptPayments === 1 ? ' is' : 's are'} kept without a name. ` : ''}The website can’t find these for you, so check them yourself: gallery photos and captions, match reports that mention them, emails, and WhatsApp chats and groups.</p>
+          <button className="btn btn-line" onClick={() => setErased(null)}>Done</button>
+        </div>
+      )}
       {moved && (
         <div className="temp-pw" role="status">
           <b>{moved.name} is now in {SQUAD_BY_CATEGORY[moved.moveUpTo]}</b>
@@ -165,7 +194,7 @@ export default function PlayersList({ left = false, onChanged }) {
       <Loading state={state} empty={left ? 'Nobody has left.' : 'No players enrolled yet.'}>
         {rows.length === 0 ? <div className="admin-empty">No players match that search.</div> : (
           <ul className="admin-list">
-            {rows.map((p) => <PlayerCard key={p.id} p={p} onChanged={(m) => { if (m) setMoved(m); state.reload(); onChanged(); }} />)}
+            {rows.map((p) => <PlayerCard key={p.id} p={p} onChanged={(x) => { if (x?.moved) setMoved(x.moved); if (x?.erased) setErased(x.erased); state.reload(); onChanged(); }} />)}
           </ul>
         )}
       </Loading>

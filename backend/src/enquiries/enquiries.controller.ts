@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Ip, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Ip, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   Equals, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength,
 } from 'class-validator';
@@ -93,6 +93,11 @@ export class AdminEnquiriesController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() d: UpdateEnquiryDto) {
     return this.s.update(id, d);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.s.remove(id);
   }
 
   @Post(':id/approve')

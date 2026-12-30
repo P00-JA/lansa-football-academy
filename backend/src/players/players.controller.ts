@@ -20,6 +20,7 @@ export class UpdatePlayerDto {
 }
 class MoveUpDto { @IsBoolean() move: boolean }
 class LeaveDto { @IsBoolean() cancelFees: boolean }
+class EraseDto { @Transform(trim) @IsString() @MaxLength(80) name: string }
 
 @Roles(Role.SUPERADMIN)
 @Controller('admin/players')
@@ -44,6 +45,12 @@ export class PlayersController {
   @Post(':id/leave')
   leave(@Param('id') id: string, @Body() d: LeaveDto) {
     return this.s.leave(id, d.cancelFees);
+  }
+
+  /** Permanent. The admin types the player's name to confirm. */
+  @Post(':id/erase')
+  erase(@Param('id') id: string, @Body() d: EraseDto) {
+    return this.s.erase(id, d.name);
   }
 
   @Post(':id/rejoin')

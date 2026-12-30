@@ -96,6 +96,7 @@ export function PlayerFields({ f, setF, errors, setErrors, byAdmin = false }) {
           {byAdmin
             ? 'The parent or guardian (or the player, aged 18+) has agreed to the academy storing these details.'
             : 'I’m the player’s parent or guardian (or the player, aged 18+), and I agree to Lansa Football Academy storing these details to run the player’s membership.'}
+          {!byAdmin && <> <a className="gold" href="/privacy" target="_blank" rel="noreferrer">How we use them</a></>}
         </CheckField>
         <CheckField checked={f.photoConsent} onChange={set('photoConsent')}>
           {byAdmin ? 'They allow photos and videos of the player to be posted.' : 'The academy may post photos and videos of the player on its website and social media.'} <span className="muted">(Optional)</span>

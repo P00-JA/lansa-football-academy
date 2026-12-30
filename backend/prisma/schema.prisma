@@ -148,6 +148,8 @@ model Student {
   photoConsent  Boolean      @default(false)
   /// Set when the player leaves. Their history is kept, but they can't log in and coaches no longer see them.
   leftAt        DateTime?
+  /// Set when personal details were erased. The row stays only so past payments still add up.
+  erasedAt      DateTime?
   /// The older squad the admin chose not to move this player to yet.
   squadKeptFor  AgeCategory?
   createdAt     DateTime     @default(now())

@@ -16,6 +16,7 @@ import Enrol from './pages/Enrol';
 import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import Admin from './pages/Admin';
+import Privacy from './pages/Privacy';
 import CoachTools from './pages/Coach';
 
 function NotFound() {
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="/matches" element={<Matches />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/coaches" element={<Coaches />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/login" element={<Login />} />
         <Route path="/enquire" element={<Enquire />} />
         <Route path="/signup" element={<Navigate to="/enquire" replace />} />

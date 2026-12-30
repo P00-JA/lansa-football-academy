@@ -93,6 +93,7 @@ function Footer() {
       </div>
       <div className="footer-base">
         <span>© {year} Lansa Football Academy</span>
+        <Link to="/privacy">Privacy</Link>
         <span>Est. 2024</span>
       </div>
     </footer>

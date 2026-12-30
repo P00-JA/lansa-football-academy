@@ -91,6 +91,8 @@ export const admin = {
   movePlayerUp: (id, move) => post(`/admin/players/${id}/move-up`, { move }),
   playerLeft: (id, cancelFees) => post(`/admin/players/${id}/leave`, { cancelFees }),
   playerRejoined: (id) => post(`/admin/players/${id}/rejoin`),
+  erasePlayer: (id, name) => post(`/admin/players/${id}/erase`, { name }),
+  removeEnquiry: (id) => del(`/admin/enquiries/${id}`),
   undoPaid: (id) => post(`/admin/fees/${id}/undo-paid`),
   rejectReference: (id) => post(`/admin/fees/${id}/reject-reference`),
   registrations: (status) => api(`/admin/registrations?status=${status}`),

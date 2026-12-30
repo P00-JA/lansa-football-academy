@@ -21,7 +21,7 @@ export class PlayersService {
 
   async list(left: boolean) {
     const rows = await this.p.student.findMany({
-      where: { leftAt: left ? { not: null } : null },
+      where: { leftAt: left ? { not: null } : null, erasedAt: null },
       orderBy: { name: 'asc' },
       include: {
         user: { select: { id: true, email: true, phone: true } },
@@ -49,7 +49,7 @@ export class PlayersService {
 
   private async get(id: string) {
     const s = await this.p.student.findUnique({ where: { id }, include: { user: true } });
-    if (!s) throw new NotFoundException('Player not found');
+    if (!s || s.erasedAt) throw new NotFoundException('Player not found');
     return s;
   }
 
@@ -114,6 +114,50 @@ export class PlayersService {
       }
     });
     return { ok: true };
+  }
+
+  /**
+   * Permanently deletes a player who has left. Paid fees are kept for the accounts, attached to a nameless record;
+   * everything else about them goes, including their login, enquiry, feedback and name on scorecards.
+   */
+  async erase(id: string, confirmName: string) {
+    const s = await this.get(id);
+    if (!s.leftAt) throw new BadRequestException('Mark the player as left first.');
+    if (confirmName.toLowerCase() !== s.name.trim().toLowerCase()) throw new BadRequestException('That doesn’t match the player’s name.');
+    const phones = [s.phone, s.user?.phone].filter(Boolean);
+
+    return this.p.$transaction(async (tx) => {
+      await tx.performanceReview.deleteMany({ where: { studentId: id } });
+      await tx.leaderboardMark.deleteMany({ where: { studentId: id } });
+      await tx.attendance.deleteMany({ where: { studentId: id } });
+      await tx.matchGoal.updateMany({ where: { studentId: id }, data: { studentId: null, name: 'Player' } });
+      await tx.match.updateMany({ where: { motmStudentId: id }, data: { motmStudentId: null } });
+      // Their own enquiry, and earlier ones for the same player. Brothers and sisters on the same number are left alone.
+      await tx.enquiry.deleteMany({
+        where: { OR: [{ studentId: id }, { studentId: null, phone: { in: phones }, playerName: { equals: s.name, mode: 'insensitive' } }] },
+      });
+      await tx.feePayment.deleteMany({ where: { studentId: id, status: { not: FeeStatus.PAID } } });
+      await tx.registration.deleteMany({ where: { studentId: id, fees: { none: {} } } });
+      const keptPayments = await tx.feePayment.count({ where: { studentId: id } });
+
+      if (keptPayments) {
+        await tx.feePayment.updateMany({ where: { studentId: id }, data: { claimedRef: null, claimedAt: null, claimRejectedRef: null } });
+        await tx.student.update({
+          where: { id },
+          data: {
+            erasedAt: new Date(), userId: null, name: 'Deleted player', phone: null, dateOfBirth: null, guardianName: null, guardianPhone: null,
+            medicalNotes: null, consentAt: null, photoConsent: false, squadKeptFor: null,
+          },
+        });
+      } else {
+        await tx.student.delete({ where: { id } });
+      }
+      if (s.user) {
+        if (s.user.phone) await tx.otp.deleteMany({ where: { phone: s.user.phone } });
+        await tx.user.delete({ where: { id: s.user.id } });
+      }
+      return { keptPayments };
+    });
   }
 
   async rejoin(id: string) {

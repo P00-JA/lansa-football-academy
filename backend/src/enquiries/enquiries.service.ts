@@ -116,6 +116,13 @@ export class EnquiriesService {
     return this.shape(e);
   }
 
+  /** Permanently deletes a closed enquiry. Enrolled players' enquiries go when the player is deleted. */
+  async remove(id: string) {
+    const { count } = await this.p.enquiry.deleteMany({ where: { id, status: EnquiryStatus.CLOSED } });
+    if (!count) throw new BadRequestException('Only closed enquiries can be deleted. Close it first.');
+    return { ok: true };
+  }
+
   /** Selects the player and returns a one-time enrolment token. Approving again replaces the old link. */
   async approve(id: string, d: ApproveDto) {
     await this.open(id);

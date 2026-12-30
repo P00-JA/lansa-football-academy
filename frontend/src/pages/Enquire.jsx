@@ -109,7 +109,7 @@ export default function Enquire() {
             </Field>
             {/* Hidden from people and screen readers; catches simple spam bots. */}
             <input style={{ position: 'absolute', left: '-9999px', width: 1 }} name="website" tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set('website')} />
-            <p className="muted small">We use these details only to contact you about joining the academy.</p>
+            <p className="muted small">We use these details only to contact you about joining the academy. <a className="gold" href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>
             {serverErr && <div className="form-error" role="alert">{serverErr}</div>}
           </fieldset>
           <div className="signup-nav">

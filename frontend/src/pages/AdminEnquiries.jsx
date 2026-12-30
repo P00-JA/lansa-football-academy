@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Link2, Loader2, Mail, MessageCircle, Phone, Plus, UserPlus, X } from 'lucide-react';
+import { Check, Copy, Link2, Loader2, Mail, MessageCircle, Phone, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { admin } from '../lib/api';
 import { formatDate, formatDuration, usePlans } from '../lib/plans';
 import { formatPrice } from '../data';
@@ -63,7 +63,7 @@ function InviteLink({ e, invite, onClose }) {
 }
 
 function EnquiryCard({ e, onChanged, onInvite, onEnrolled }) {
-  const [panel, setPanel] = useState(''); // '', 'followup', 'approve', 'enrol'
+  const [panel, setPanel] = useState(''); // '', 'followup', 'approve', 'enrol', 'delete'
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [follow, setFollow] = useState({ status: e.status === 'NEW' ? 'CONTACTED' : e.status, trialAt: '', adminNote: e.adminNote || '' });
@@ -86,6 +86,7 @@ function EnquiryCard({ e, onChanged, onInvite, onEnrolled }) {
     ...(follow.status !== e.status ? { status: follow.status } : {}),
     ...(follow.status === 'TRIAL_BOOKED' && follow.trialAt ? { trialAt: new Date(follow.trialAt).toISOString() } : {}),
   }));
+  const erase = (ev) => run(ev, () => admin.removeEnquiry(e.id));
   const approve = (ev) => run(ev, async () => onInvite(e, await admin.approveEnquiry(e.id, plan)));
   const enrol = (ev) => {
     const er = checkPlayer(f);
@@ -150,11 +151,23 @@ function EnquiryCard({ e, onChanged, onInvite, onEnrolled }) {
         </form>
       )}
 
+      {panel === 'delete' && (
+        <div className="admin-panel">
+          <p className="small">Delete {e.playerName}’s enquiry and contact details for good? This can’t be undone.</p>
+          {err && <div className="form-error" role="alert">{err}</div>}
+          <div className="admin-panel-actions">
+            <button type="button" className="btn btn-line" onClick={close}>Keep</button>
+            <button type="button" className="btn btn-gold" disabled={busy} onClick={erase}>Delete for good</button>
+          </div>
+        </div>
+      )}
+
       {!panel && e.status !== 'ENROLLED' && (
         <div className="admin-actions">
           <a className="btn btn-line" href={`tel:${e.phone}`}><Phone size={16} /> Call</a>
           <a className="btn btn-line" href={waLink(e.phone)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a>
           <button className="btn btn-line" onClick={() => setPanel('followup')}>Update</button>
+          {e.status === 'CLOSED' && <button className="btn btn-line" onClick={() => setPanel('delete')}><Trash2 size={16} /> Delete</button>}
           {isOpen && <button className="btn btn-line" onClick={() => setPanel('enrol')}><UserPlus size={16} /> Fill in myself</button>}
           {isOpen && <button className="btn btn-gold" onClick={() => setPanel('approve')}><Link2 size={16} /> {e.status === 'APPROVED' ? 'New link' : 'Approve & get link'}</button>}
         </div>
