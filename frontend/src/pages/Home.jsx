@@ -51,7 +51,7 @@ function Hero() {
             and match experience in a structured football environment.
           </motion.p>
           <motion.div className="actions" {...up(0.55)}>
-            <Link className="btn btn-gold btn-lg btn-kick" to="/signup">Book a free trial <ArrowRight size={20} /></Link>
+            <Link className="btn btn-gold btn-lg btn-kick" to="/enquire">Book a free trial <ArrowRight size={20} /></Link>
             <Link className="btn btn-line btn-lg" to="/registration">See plans</Link>
           </motion.div>
         </div>
@@ -267,7 +267,7 @@ function SquadFinder() {
               </motion.div>
             </AnimatePresence>
 
-            <Link className="btn btn-ink btn-lg btn-kick" to="/signup">
+            <Link className="btn btn-ink btn-lg btn-kick" to="/enquire">
               Book {name.trim() ? `${name.trim()}’s` : 'a'} free trial <ArrowRight size={20} />
             </Link>
           </div>
@@ -382,7 +382,7 @@ function WarmUp() {
           <Kicker n="04">Half-time challenge</Kicker>
           <h2 className="display">How many <br />keepy-ups?</h2>
           <p>Tap the ball to keep it in the air. Tap its left side to send it right, and the right side to send it left. Beat your best, then bring that touch to training.</p>
-          <Link className="btn btn-ink btn-lg btn-kick" to="/signup">Show us at a free trial <ArrowRight size={20} /></Link>
+          <Link className="btn btn-ink btn-lg btn-kick" to="/enquire">Show us at a free trial <ArrowRight size={20} /></Link>
         </Reveal>
         <Reveal><KeepyUppy /></Reveal>
       </div>
@@ -402,7 +402,7 @@ function PlansTeaser() {
         </Reveal>
         <Reveal className="plan-strip">
           {(plans || []).map((p) => (
-            <Link key={p.id} to={`/signup?plan=${p.id}`} className={`plan-chip ${p.tag ? 'is-tagged' : ''}`}>
+            <Link key={p.id} to={`/enquire?plan=${p.id}`} className={`plan-chip ${p.tag ? 'is-tagged' : ''}`}>
               {p.tag && <span className="plan-chip-tag">{p.tag}</span>}
               <span>{p.name}</span>
               <b>{formatPrice(p.price)}</b>
@@ -413,7 +413,7 @@ function PlansTeaser() {
         </Reveal>
         <span className="swipe-hint">Swipe for all plans <ArrowRight size={14} /></span>
         <div className="center-row">
-          <Link className="btn btn-gold btn-lg btn-kick" to="/registration">See plans & register <ArrowRight size={20} /></Link>
+          <Link className="btn btn-gold btn-lg btn-kick" to="/registration">See plans & enquire <ArrowRight size={20} /></Link>
         </div>
       </div>
     </section>

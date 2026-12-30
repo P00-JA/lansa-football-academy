@@ -4,6 +4,11 @@ const bcrypt = require('bcrypt');
 const p = new PrismaClient();
 const DOMAIN = '@lansa.test';
 const PASSWORD = 'Test@1234';
+// These accounts use a published password, so they must never reach a live database.
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || '')) {
+  console.error('sample-users only runs against a database on this computer.');
+  process.exit(1);
+}
 const DAY = 864e5;
 const now = Date.now();
 const daysAgo = (n) => new Date(now - n * DAY);

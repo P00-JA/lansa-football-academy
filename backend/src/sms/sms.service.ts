@@ -2,7 +2,8 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 
 /**
  * Sends one-time codes by SMS. Pick a provider with SMS_PROVIDER in backend/.env:
- *  - "console" (default, development only): the code is written to the server log instead of being sent.
+ *  - not set: phone codes are switched off and people log in with a password.
+ *  - "console" (development only): the code is written to the server log instead of being sent.
  *  - "msg91":  MSG91_AUTH_KEY, MSG91_OTP_TEMPLATE_ID (a DLT-approved OTP template — required for SMS in India).
  *  - "twilio": TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
  */
@@ -11,7 +12,13 @@ export class SmsService {
   private log = new Logger('SMS');
 
   get provider() {
-    return (process.env.SMS_PROVIDER || 'console').toLowerCase();
+    return (process.env.SMS_PROVIDER || '').toLowerCase();
+  }
+
+  /** Whether the website should offer phone codes at all. */
+  get enabled() {
+    if (this.provider === 'console') return process.env.NODE_ENV !== 'production';
+    return this.provider === 'msg91' || this.provider === 'twilio';
   }
 
   async sendOtp(phone: string, code: string) {

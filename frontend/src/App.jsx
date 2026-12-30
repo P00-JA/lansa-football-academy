@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import { PageHeader } from './components/ui';
 import Home from './pages/Home';
@@ -10,7 +10,9 @@ import Matches from './pages/Matches';
 import Gallery from './pages/Gallery';
 import Coaches from './pages/Coaches';
 import Login from './pages/Login';
-import Signup from './pages/Signup';
+import Membership from './pages/Membership';
+import Enquire from './pages/Enquire';
+import Enrol from './pages/Enrol';
 import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import Admin from './pages/Admin';
@@ -37,7 +39,10 @@ export default function App() {
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/coaches" element={<Coaches />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/enquire" element={<Enquire />} />
+        <Route path="/signup" element={<Navigate to="/enquire" replace />} />
+        <Route path="/enrol/:token" element={<Enrol />} />
+        <Route path="/membership" element={<Membership />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/admin" element={<Admin />} />

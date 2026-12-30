@@ -2,14 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ShieldCheck, Loader2, Eye, EyeOff, ArrowRight, Mail, Smartphone } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { login, otpLogin, requestOtp, saveSession } from '../lib/api';
+import { authConfig, login, otpLogin, requestOtp, saveSession } from '../lib/api';
 import { PitchLines } from '../components/ui';
 
 /** Sign up / Log in switch shown at the top of both pages. */
 export function AuthSwitch({ active }) {
   return (
     <div className="auth-switch" role="tablist" aria-label="Account">
-      <Link to="/signup" role="tab" aria-selected={active === 'signup'} className={active === 'signup' ? 'is-on' : ''}>I’m new — sign up</Link>
+      <Link to="/enquire" role="tab" aria-selected={active === 'signup'} className={active === 'signup' ? 'is-on' : ''}>I’m new — enquire</Link>
       <Link to="/login" role="tab" aria-selected={active === 'login'} className={active === 'login' ? 'is-on' : ''}>I have an account</Link>
     </div>
   );
@@ -53,8 +53,8 @@ function EmailLogin({ onSession }) {
   return (
     <form className="form" onSubmit={submit}>
       <label>
-        Email
-        <input type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        Email or phone number
+        <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </label>
       <label>
         <span className="label-row">Password <Link to="/forgot-password">Forgot password?</Link></span>
@@ -96,7 +96,7 @@ function PhoneLogin({ onSession }) {
       <form className="form" onSubmit={send}>
         <label>
           Phone number
-          <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy} required />
         </label>
         {err && <div className="form-error" role="alert">{err}</div>}
         <button className="btn btn-gold btn-lg btn-block" disabled={busy}>
@@ -126,6 +126,8 @@ function PhoneLogin({ onSession }) {
 
 export default function Login() {
   const [method, setMethod] = useState('email');
+  const [otp, setOtp] = useState(false); // phone codes need a paid SMS provider, so they're off unless one is set up
+  useEffect(() => { authConfig().then((c) => setOtp(c.otp)).catch(() => {}); }, []);
   const navigate = useNavigate();
   const onSession = (s) => { saveSession(s); navigate({ SUPERADMIN: '/admin', HEADCOACH: '/coach', COACH: '/coach' }[s.user.role] || '/dashboard'); };
 
@@ -144,19 +146,19 @@ export default function Login() {
           <span className="kicker">Already registered</span>
           <h1 className="display">Log in.</h1>
 
-          <div className="method-tabs" role="tablist" aria-label="Log in with">
-            <button type="button" role="tab" aria-selected={method === 'email'} className={method === 'email' ? 'is-on' : ''} onClick={() => setMethod('email')}><Mail size={16} /> Email</button>
+          {otp && <div className="method-tabs" role="tablist" aria-label="Log in with">
+            <button type="button" role="tab" aria-selected={method === 'email'} className={method === 'email' ? 'is-on' : ''} onClick={() => setMethod('email')}><Mail size={16} /> Password</button>
             <button type="button" role="tab" aria-selected={method === 'phone'} className={method === 'phone' ? 'is-on' : ''} onClick={() => setMethod('phone')}><Smartphone size={16} /> Phone code</button>
-          </div>
+          </div>}
 
           {method === 'email' ? <EmailLogin onSession={onSession} /> : <PhoneLogin onSession={onSession} />}
 
           <div className="new-here">
             <div>
               <b>First time here?</b>
-              <span>Create an account and pick a plan — the free trial costs nothing.</span>
+              <span>Ask for a free trial and the academy will call you back.</span>
             </div>
-            <Link className="btn btn-line btn-block" to="/signup">Sign up <ArrowRight size={18} /></Link>
+            <Link className="btn btn-line btn-block" to="/enquire">Book a free trial <ArrowRight size={18} /></Link>
           </div>
         </div>
       </div>

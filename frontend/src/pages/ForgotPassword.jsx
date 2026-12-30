@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, MessageCircle, Phone } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { requestOtp, resetPassword, saveSession } from '../lib/api';
+import { authConfig, requestOtp, resetPassword, saveSession } from '../lib/api';
 import { ACADEMY } from '../data';
 import { PasswordInput, useCountdown } from './Login';
 
@@ -15,6 +15,8 @@ export default function ForgotPassword() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useCountdown();
+  const [otp, setOtp] = useState(null);
+  useEffect(() => { authConfig().then((c) => setOtp(c.otp)).catch(() => setOtp(false)); }, []);
 
   async function send(e) {
     e?.preventDefault();
@@ -43,16 +45,24 @@ export default function ForgotPassword() {
           <img src={crest} alt="" />
           <div>
             <span className="kicker">Forgot password</span>
-            <h1 className="display">Reset it by phone.</h1>
+            <h1 className="display">{otp ? 'Reset it by phone.' : 'We’ll reset it for you.'}</h1>
           </div>
         </div>
 
-        {!sent ? (
+        {otp === null ? <p className="muted dash-loading"><Loader2 className="spin" size={18} /> Just a moment…</p> : !otp ? (
+          <>
+            <p className="muted">Message or call the academy. Once we’ve checked it’s you, we’ll give you a temporary password.</p>
+            <div className="done-actions">
+              <a className="btn btn-gold btn-lg btn-block" href={`${ACADEMY.whatsapp}?text=${encodeURIComponent('Hi, I’ve forgotten my Lansa Football Academy password.')}`} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp the academy</a>
+              <a className="btn btn-line btn-lg btn-block" href={`tel:${ACADEMY.phone}`}><Phone size={18} /> Call the academy</a>
+            </div>
+          </>
+        ) : !sent ? (
           <form className="form" onSubmit={send}>
             <p className="muted">Enter the phone number on your account and we’ll text you a 6-digit code.</p>
             <label>
               Phone number
-              <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} required autoFocus />
+              <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy} required autoFocus />
             </label>
             {err && <div className="form-error" role="alert">{err}</div>}
             <button className="btn btn-gold btn-lg btn-block" disabled={busy}>
@@ -82,7 +92,7 @@ export default function ForgotPassword() {
         )}
 
         <p className="form-foot">
-          No phone number on your account? Please <a href={`tel:${ACADEMY.phone}`}>call the academy</a>.<br />
+          {otp && <>No phone number on your account? Please <a href={`tel:${ACADEMY.phone}`}>call the academy</a>.<br /></>}
           <Link to="/login"><ArrowLeft size={14} style={{ verticalAlign: '-2px' }} /> Back to log in</Link>
         </p>
       </div>

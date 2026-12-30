@@ -1,8 +1,8 @@
 import {
-  BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException,
+  BadRequestException, HttpException, HttpStatus, Injectable, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AgeCategory, FeeStatus, OtpPurpose, Role, User } from '@prisma/client';
+import { FeeStatus, OtpPurpose, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma.service';
@@ -10,7 +10,7 @@ import { MembershipService, whatsappLink } from '../membership/membership.servic
 import { SmsService } from '../sms/sms.service';
 import { PaymentsService } from '../payments/payments.service';
 import { normalizePhone } from '../common/phone';
-import type { RegisterDto } from './auth.controller';
+import { phoneOrFail } from '../common/player';
 
 // Simple in-memory brake on password guessing: 8 failed attempts per IP+email per 15 minutes.
 const MAX_FAILS = 8;
@@ -21,26 +21,6 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_RESEND_MS = 30 * 1000;
 const OTP_MAX_PER_HOUR = 5;
 const OTP_MAX_ATTEMPTS = 5;
-
-function ageOn(dob: Date, today = new Date()) {
-  let age = today.getFullYear() - dob.getFullYear();
-  const m = today.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-  return age;
-}
-
-function categoryFor(age: number): AgeCategory {
-  if (age <= 9) return AgeCategory.AGE_4_9;
-  if (age <= 15) return AgeCategory.AGE_10_15;
-  if (age <= 18) return AgeCategory.AGE_16_18;
-  return AgeCategory.AGE_19_PLUS;
-}
-
-function phoneOrFail(raw: string) {
-  const phone = normalizePhone(raw);
-  if (!phone) throw new BadRequestException('Enter a valid phone number');
-  return phone;
-}
 
 @Injectable()
 export class AuthService {
@@ -59,16 +39,18 @@ export class AuthService {
     };
   }
 
-  // ---------- Email + password ----------
+  // ---------- Email or phone + password ----------
 
-  async login(email: string, password: string, ip: string) {
-    const key = `${ip}|${email}`;
+  async login(identifier: string, password: string, ip: string) {
+    const phone = identifier.includes('@') ? null : normalizePhone(identifier);
+    const key = `${ip}|${phone ?? identifier}`;
     const f = fails.get(key);
     if (f && Date.now() - f.since < WINDOW_MS && f.count >= MAX_FAILS) {
       throw new HttpException('TOO_MANY_ATTEMPTS', HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const u = await this.p.user.findUnique({ where: { email }, include: { student: true } });
+    const where = phone ? { phone } : { email: identifier };
+    const u = await this.p.user.findUnique({ where, include: { student: true } });
     if (!u || !u.active || !(await bcrypt.compare(password, u.passwordHash))) {
       const fresh = !f || Date.now() - f.since >= WINDOW_MS;
       fails.set(key, fresh ? { count: 1, since: Date.now() } : { count: f.count + 1, since: f.since });
@@ -78,42 +60,12 @@ export class AuthService {
     return this.session({ ...u, name: u.name ?? u.student?.name ?? null });
   }
 
-  async register(d: RegisterDto) {
-    const dob = new Date(d.dateOfBirth);
-    const age = ageOn(dob);
-    if (Number.isNaN(age) || age > 90 || dob > new Date()) throw new BadRequestException('Enter a valid date of birth');
-    if (age < 4) throw new BadRequestException('Players must be at least 4 years old');
-
-    const phone = phoneOrFail(d.phone);
-    if (await this.p.user.findUnique({ where: { email: d.email } })) {
-      throw new ConflictException('An account with this email already exists. Please log in instead.');
-    }
-    if (await this.p.user.findUnique({ where: { phone } })) {
-      throw new ConflictException('This phone number is already registered. Please log in instead.');
-    }
-
-    const passwordHash = await bcrypt.hash(d.password, 12);
-    const user = await this.p.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { email: d.email, phone, passwordHash, role: Role.STUDENT_PARENT } });
-      const student = await tx.student.create({
-        data: {
-          userId: user.id,
-          name: d.playerName,
-          dateOfBirth: dob,
-          ageCategory: categoryFor(age),
-          phone,
-          guardianName: d.guardianName || null,
-          guardianPhone: d.guardianName ? phone : null,
-          medicalNotes: d.medicalNotes || null,
-          consentAt: new Date(),
-          photoConsent: !!d.photoConsent,
-        },
-      });
-      await this.membership.createRegistration(tx, student.id, d.planId);
-      return user;
-    });
-
-    return this.session({ ...user, name: d.playerName });
+  /** Change your own password while logged in. */
+  async changePassword(userId: string, current: string, next: string) {
+    const u = await this.p.user.findUnique({ where: { id: userId } });
+    if (!u || !(await bcrypt.compare(current, u.passwordHash))) throw new BadRequestException('Your current password is incorrect.');
+    await this.p.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(next, 12) } });
+    return { changed: true };
   }
 
   // ---------- Phone + one-time code ----------
@@ -127,6 +79,7 @@ export class AuthService {
    * so the form can't be used to find out who is a member.
    */
   async requestOtp(rawPhone: string, purpose: OtpPurpose) {
+    if (!this.sms.enabled) throw new ServiceUnavailableException('Phone codes aren’t available. Please log in with your password.');
     const phone = phoneOrFail(rawPhone);
     const recent = await this.p.otp.findMany({
       where: { phone, purpose, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
@@ -232,6 +185,7 @@ export class AuthService {
       fee: fee && { id: fee.id, plan: fee.plan, amount: fee.amount, status: fee.status, paidAt: fee.paidAt, method: fee.method },
       everOnPaidPlan: regs.some((r) => r.amount > 0),
       whatsappLink: anyConfirmed ? whatsappLink(s.ageCategory) : null,
+      enrolled: anyConfirmed,
       rank: idx >= 0 ? idx + 1 : null,
       rating: s.reviews[0]?.rating ?? null,
       marksTotal: board[idx]?._sum.marks ?? 0,

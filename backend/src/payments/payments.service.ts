@@ -31,6 +31,9 @@ export class PaymentsService {
   async createOrder(userId: string, feeId: string) {
     if (!this.enabled) throw new ServiceUnavailableException('Online payment isn’t available yet. Please pay at the academy.');
     const fee = await this.ownFee(userId, feeId);
+    if (!(await this.membership.isEnrolled(fee.studentId))) {
+      throw new BadRequestException('The academy needs to confirm your place before you pay.');
+    }
 
     const keyId = process.env.RAZORPAY_KEY_ID;
     const res = await fetch('https://api.razorpay.com/v1/orders', {
@@ -57,7 +60,7 @@ export class PaymentsService {
 
   /**
    * Step 2: the browser sends back Razorpay's signed result. The signature is checked with our secret,
-   * so a payment can't be faked from the browser. A verified payment confirms the registration.
+   * so a payment can't be faked from the browser. A verified payment starts a renewal.
    */
   async verify(userId: string, d: { feeId: string; orderId: string; paymentId: string; signature: string }) {
     if (!this.enabled) throw new ServiceUnavailableException('Online payment isn’t available.');
@@ -75,7 +78,8 @@ export class PaymentsService {
     });
     if (fee.registrationId) {
       await this.p.registration.update({ where: { id: fee.registrationId }, data: { paymentMode: PaymentMode.ONLINE } });
-      await this.membership.activate(fee.registrationId);
+      // Payment only activates renewals; a first registration always needs the admin's approval.
+      if (await this.membership.isEnrolled(fee.studentId)) await this.membership.activate(fee.registrationId);
     }
     return { paid: true };
   }

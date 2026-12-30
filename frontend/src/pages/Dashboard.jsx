@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Navigate, Link } from 'react-router-dom';
 import {
-  Wallet, Trophy, Star, LogOut, Phone, Clock, Users, Loader2, CalendarCheck, MessageCircle, LayoutDashboard, AlertTriangle, ClipboardCheck,
+  Wallet, Trophy, Star, LogOut, Phone, Clock, Users, Loader2, CalendarCheck, MessageCircle, LayoutDashboard, AlertTriangle, ClipboardCheck, KeyRound,
 } from 'lucide-react';
 import crest from '../assets/crest.png';
 import { Reveal, Kicker } from '../components/ui';
 import PayOnline from '../components/PayOnline';
-import { me, getUser, clearSession } from '../lib/api';
+import { me, getUser, clearSession, changePassword } from '../lib/api';
+import { PasswordInput } from './Login';
 import { formatDate } from '../lib/plans';
 import { ACADEMY, SQUAD_BY_CATEGORY, formatPrice } from '../data';
 
@@ -21,7 +22,7 @@ const DAY = 24 * 60 * 60 * 1000;
 function PlayerView({ profile, refresh }) {
   const reg = profile.registration;
   const fee = profile.fee;
-  const due = fee?.status === 'PENDING' && fee.amount > 0;
+  const due = profile.enrolled && fee?.status === 'PENDING' && fee.amount > 0; // nothing to pay until the academy approves
   const m = profile.membership;
   const daysLeft = m ? Math.ceil((new Date(m.endsAt) - Date.now()) / DAY) : null;
   const upcoming = reg?.confirmed && reg.startsAt && new Date(reg.startsAt) > new Date();
@@ -34,7 +35,7 @@ function PlayerView({ profile, refresh }) {
           <div>
             <b>{formatPrice(fee.amount)} due for the {fee.plan} plan</b>
             <p>
-              {reg?.confirmed ? 'Your place is confirmed — please complete the payment.' : 'Pay now to confirm your place, or pay at the academy (cash or UPI).'}
+              {reg?.confirmed ? 'Your place is confirmed — please complete the payment.' : 'Pay now to start your new plan, or pay at the academy (cash or UPI).'}
             </p>
             <div className="dash-alert-actions">
               {profile.onlinePayments && <PayOnline feeId={fee.id} amount={fee.amount} className="btn btn-ink" onPaid={refresh} />}
@@ -49,10 +50,10 @@ function PlayerView({ profile, refresh }) {
           <Clock size={22} />
           <div>
             <b>Registration awaiting confirmation</b>
-            <p>The academy will call you to {fee ? 'confirm your place' : 'book your trial session'}. Once confirmed, you’ll get the link to request to join your squad’s WhatsApp group.</p>
+            <p>The academy will call you to confirm your place. Once confirmed, you’ll get the link to request to join your squad’s WhatsApp group.</p>
             <div className="dash-alert-actions">
               <a className="btn btn-ink" href={`tel:${ACADEMY.phone}`}><Phone size={16} /> Call the academy</a>
-              <Link className="btn btn-line-ink" to="/signup">Change plan</Link>
+              {profile.enrolled && <Link className="btn btn-line-ink" to="/membership">Change plan</Link>}
             </div>
           </div>
         </Reveal>
@@ -64,7 +65,7 @@ function PlayerView({ profile, refresh }) {
           <div>
             <b>Your {m.plan} plan ends {daysLeft <= 1 ? 'tomorrow' : `in ${daysLeft} days`}</b>
             <p>Renew now so training continues without a break — the new plan starts when this one ends.</p>
-            <Link className="btn btn-gold" to="/signup">Renew plan</Link>
+            <Link className="btn btn-gold" to="/membership">Renew plan</Link>
           </div>
         </Reveal>
       )}
@@ -112,9 +113,44 @@ function PlayerView({ profile, refresh }) {
       )}
 
       {reg?.confirmed && (
-        <div className="center-row"><Link className="btn btn-line" to="/signup">Renew or change plan</Link></div>
+        <div className="center-row"><Link className="btn btn-line" to="/membership">Renew or change plan</Link></div>
       )}
     </>
+  );
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function save(e) {
+    e.preventDefault();
+    if (next.length < 8) { setMsg({ err: 'Use at least 8 characters for your new password.' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      await changePassword(current, next);
+      setOpen(false); setCurrent(''); setNext(''); setMsg({ ok: 'Your password has been changed.' });
+    } catch (e) { setMsg({ err: e.message }); } finally { setBusy(false); }
+  }
+
+  return (
+    <div style={{ marginTop: 32 }}>
+      {msg?.ok && <p className="muted" role="status">{msg.ok}</p>}
+      {!open ? <button className="btn btn-line" onClick={() => { setOpen(true); setMsg(null); }}><KeyRound size={16} /> Change password</button> : (
+        <form className="admin-panel" onSubmit={save} style={{ maxWidth: 460 }}>
+          <label className="field"><span className="field-label">Current password</span><PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
+          <label className="field"><span className="field-label">New password (at least 8 characters)</span><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></label>
+          {msg?.err && <div className="form-error" role="alert">{msg.err}</div>}
+          <div className="admin-panel-actions">
+            <button type="button" className="btn btn-line" onClick={() => { setOpen(false); setMsg(null); }}>Cancel</button>
+            <button className="btn btn-gold" disabled={busy}>{busy && <Loader2 className="spin" size={16} />} Save password</button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -165,7 +201,7 @@ export default function Dashboard() {
             <LayoutDashboard size={22} />
             <div>
               <b>Academy admin</b>
-              <p>Confirm registrations, record payments, and manage plans and staff. Coach tools cover attendance, marks, reviews, matches and photos.</p>
+              <p>Follow up enquiries, enrol players, record payments, and manage plans and staff. Coach tools cover attendance, marks, reviews, matches and photos.</p>
               <div className="dash-alert-actions">
                 <Link className="btn btn-gold" to="/admin">Open admin</Link>
                 <Link className="btn btn-line" to="/coach">Coach tools</Link>
@@ -184,6 +220,8 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+
+        {profile && <ChangePassword />}
       </div>
     </section>
   );

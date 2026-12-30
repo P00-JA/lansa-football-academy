@@ -7,7 +7,8 @@ A production-oriented MVP based on the supplied requirements.
 - Backend: NestJS + Prisma + PostgreSQL
 - Auth: JWT + role-based access control
 - Payments: parents pay online with Razorpay (set `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`) or at the academy; the Super Admin records offline payments
-- Login: email + password, or phone + one-time SMS code (`SMS_PROVIDER`: console in development, msg91 or twilio in production)
+- Joining: enquiry → call back → free trial → admin approves → family completes a private enrolment link (or the admin fills it in)
+- Login: email or phone number + password; one-time SMS codes are optional (`SMS_PROVIDER`: msg91 or twilio)
 - Plans: managed by the Super Admin at `/admin` → Plans (five default plans are created on first start)
 - WhatsApp: set `WHATSAPP_GROUP_*` invite links; confirmed players see their squad's link
 
@@ -22,8 +23,12 @@ A production-oriented MVP based on the supplied requirements.
    `JWT_SECRET` must be at least 32 random characters or the API refuses to start — generate one with
    `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
    `FRONTEND_URL` lists the site(s) allowed to call the API (comma-separated).
-2. In `backend`: `npm install`, `npx prisma migrate dev --name init`, `npm run prisma:seed`, `npm run start:dev`.
+2. In `backend`: `npm install`, `npx prisma migrate dev --name init`, `npm run prisma:seed` (set `ADMIN_EMAIL` and `ADMIN_PASSWORD` first), `npm run start:dev`.
 3. In `frontend`: `npm install`, `npm run dev`.
 4. Frontend expects `VITE_API_URL=http://localhost:4000/api`.
 
 The payment, SMS and WhatsApp services are intentionally adapter-based: credentials/group links must be supplied by the academy before production use.
+
+
+## Deploy
+See [DEPLOY.md](DEPLOY.md) for free hosting.

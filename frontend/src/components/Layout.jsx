@@ -85,8 +85,8 @@ function Footer() {
         </div>
         <div className="footer-cta">
           <h4>First session</h4>
-          <p>The trial plan is free. Come and see how we train.</p>
-          <Link className="btn btn-gold" to="/signup?plan=TRIAL">Book a trial <ArrowUpRight size={18} /></Link>
+          <p>Trials are free. Come and see how we train.</p>
+          <Link className="btn btn-gold" to="/enquire">Book a trial <ArrowUpRight size={18} /></Link>
         </div>
       </div>
       <div className="footer-base">

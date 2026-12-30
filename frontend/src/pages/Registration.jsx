@@ -1,14 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Phone, CreditCard, Users } from 'lucide-react';
+import { ArrowRight, Phone, Footprints, Users } from 'lucide-react';
 import { ACADEMY } from '../data';
 import { usePlans, formatDuration } from '../lib/plans';
 import { PageHeader, Reveal, Kicker } from '../components/ui';
 
 const STEPS = [
-  [CreditCard, 'Sign up', 'Choose a plan and create the player’s account — it takes about two minutes.'],
-  [Phone, 'Pay & confirm', 'Pay for your plan, and the academy confirms your place — call us any time with questions.'],
-  [Users, 'Join your squad', "You'll get the link to your squad's WhatsApp group. See you on the pitch."],
+  [Phone, 'Enquire', 'Leave your name and number. It takes a minute, and the academy calls you back.'],
+  [Footprints, 'Come for a trial', 'Join a class or camp for free, so you can meet the coaches and we can see you play.'],
+  [Users, 'Get selected & enrol', 'Selected players get a private link to complete their enrolment and join their squad.'],
 ];
 
 export default function Registration() {
@@ -19,7 +19,7 @@ export default function Registration() {
         n="02"
         kicker="Registration"
         title={<>Your season <span className="gold">starts here.</span></>}
-        intro="Pick a plan and sign up in two minutes. Not sure yet? Start with a free trial."
+        intro="Every player starts with a free trial. Send an enquiry and we’ll call you back. Nothing to pay until you’re selected."
       />
 
       <section className="section">
@@ -39,8 +39,8 @@ export default function Registration() {
                   <span className="ticket-note">{formatDuration(p)}{p.note ? ` · ${p.note}` : ''}</span>
                 </div>
                 <div className="ticket-stub">
-                  <Link className={`btn ${p.tag ? 'btn-gold' : 'btn-line'} btn-block`} to={`/signup?plan=${p.id}`}>
-                    {p.price === 0 ? 'Start free trial' : 'Choose plan'}
+                  <Link className={`btn ${p.tag ? 'btn-gold' : 'btn-line'} btn-block`} to={`/enquire?plan=${p.id}`}>
+                    {p.price === 0 ? 'Book a free trial' : 'Enquire'}
                   </Link>
                   <span className="ticket-serial">No. {String(i + 1).padStart(3, '0')}</span>
                 </div>
@@ -68,7 +68,7 @@ export default function Registration() {
           </ol>
           <div className="center-row">
             <a className="btn btn-ink btn-lg" href={`tel:${ACADEMY.phone}`}><Phone size={18} /> Call the academy</a>
-            <Link className="btn btn-line-ink btn-lg" to="/login">Already registered? Log in <ArrowRight size={18} /></Link>
+            <Link className="btn btn-line-ink btn-lg" to="/login">Already a member? Log in <ArrowRight size={18} /></Link>
           </div>
         </div>
       </section>

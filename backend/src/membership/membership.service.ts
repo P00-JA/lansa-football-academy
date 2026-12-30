@@ -20,6 +20,11 @@ export function whatsappLink(category: AgeCategory) {
 export class MembershipService {
   constructor(private p: PrismaService, private plans: PlansService) {}
 
+  /** True once the academy has confirmed this player at least once. */
+  async isEnrolled(studentId: string) {
+    return (await this.p.registration.count({ where: { studentId, confirmed: true } })) > 0;
+  }
+
   /** Create a registration (and its fee, for paid plans) inside an existing transaction. */
   async createRegistration(tx: Prisma.TransactionClient, studentId: string, planId: string) {
     const plan = await this.plans.getActive(planId);
@@ -35,13 +40,17 @@ export class MembershipService {
   }
 
   /**
-   * A registered player picks a (new) plan.
+   * An enrolled player picks a (new) plan.
    * - Unconfirmed registration: replaced, with its unpaid fee, so changing your mind doesn't pile up dues.
    * - Confirmed registration: the new plan is added as a renewal / upgrade with its own pending fee.
    * The free trial is only for players who have never been on another plan.
    */
   async changePlan(studentId: string, planId: string) {
     const plan = await this.plans.getActive(planId);
+    // Joining needs the academy's approval, so only players it has already confirmed can choose their own plan.
+    if (!(await this.isEnrolled(studentId))) {
+      throw new BadRequestException('Your place hasn’t been confirmed yet. The academy will contact you.');
+    }
     const latest = await this.p.registration.findFirst({
       where: { studentId }, orderBy: { createdAt: 'desc' }, include: { fees: true },
     });

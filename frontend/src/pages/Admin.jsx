@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import {
-  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, Copy, HeartPulse, Camera, CameraOff, X, Pencil,
+  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming,
 } from 'lucide-react';
 import { admin, getUser } from '../lib/api';
 import { loadPlans, formatDuration, formatDate } from '../lib/plans';
 import { SQUAD_BY_CATEGORY, formatPrice } from '../data';
+import { Loading, Segmented, Status, TempPassword, todayISO, useLoad, waLink } from '../components/admin';
+import EnquiriesTab from './AdminEnquiries';
 
 const TABS = [
-  ['inbox', 'Inbox', Inbox],
+  ['enquiries', 'Enquiries', PhoneIncoming],
+  ['inbox', 'Members', Inbox],
   ['fees', 'Fees', Wallet],
   ['plans', 'Plans', Tags],
   ['staff', 'Staff', UserCog],
@@ -16,41 +19,6 @@ const TABS = [
 const METHODS = [['CASH', 'Cash'], ['UPI', 'UPI'], ['CARD', 'Card'], ['BANK', 'Bank transfer'], ['OTHER', 'Other']];
 const METHOD_LABEL = { ...Object.fromEntries(METHODS), ONLINE: 'Online (Razorpay)' };
 const ROLE_LABEL = { SUPERADMIN: 'Super Admin', HEADCOACH: 'Head Coach', COACH: 'Coach' };
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const waLink = (phone) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}`;
-
-/** Load data, with loading / error state and a reload function. */
-function useLoad(fn, deps = []) {
-  const [state, setState] = useState({ data: null, error: '', loading: true });
-  const reload = () => {
-    setState((s) => ({ ...s, loading: true }));
-    return fn().then((data) => setState({ data, error: '', loading: false }), (e) => setState({ data: null, error: e.message, loading: false }));
-  };
-  useEffect(() => { reload(); }, deps);
-  return { ...state, reload };
-}
-
-function Segmented({ value, onChange, options }) {
-  return (
-    <div className="segmented" role="tablist">
-      {options.map(([v, label]) => (
-        <button key={v} type="button" role="tab" aria-selected={value === v} className={value === v ? 'is-on' : ''} onClick={() => onChange(v)}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
-function Status({ children, tone = 'muted' }) {
-  return <span className={`pill pill-${tone}`}>{children}</span>;
-}
-
-function Loading({ state, empty, children }) {
-  if (state.loading && !state.data) return <p className="muted dash-loading"><Loader2 className="spin" size={18} /> Loading…</p>;
-  if (state.error) return <div className="form-error" role="alert">{state.error}</div>;
-  if (state.data && state.data.length === 0) return <div className="admin-empty">{empty}</div>;
-  return children;
-}
-
 function PaymentFields({ value, onChange }) {
   return (
     <div className="pay-fields">
@@ -114,6 +82,12 @@ function ConfirmPanel({ reg, onDone, onCancel }) {
 
 function RegistrationCard({ r, onChanged }) {
   const [open, setOpen] = useState(false);
+  const [secret, setSecret] = useState(null);
+  const [err, setErr] = useState('');
+  const resetPassword = () => {
+    setErr('');
+    admin.resetPlayerPassword(s.user.id).then((x) => setSecret(x.temporaryPassword), (e) => setErr(e.message));
+  };
   const s = r.student;
   const fee = r.fees[0];
   const age = s.dateOfBirth ? Math.floor((Date.now() - new Date(s.dateOfBirth)) / (365.25 * 24 * 3600 * 1000)) : null;
@@ -143,12 +117,15 @@ function RegistrationCard({ r, onChanged }) {
       {s.medicalNotes && <p className="admin-note"><HeartPulse size={16} /> {s.medicalNotes}</p>}
       <p className="admin-consent">{s.photoConsent ? <><Camera size={14} /> Photos allowed</> : <><CameraOff size={14} /> No photos</>}</p>
 
+      {secret && <TempPassword email={s.user.email} password={secret} who="the family" onClose={() => setSecret(null)} />}
+      {err && <div className="form-error" role="alert">{err}</div>}
       {open ? (
         <ConfirmPanel reg={r} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onChanged(); }} />
       ) : (
         <div className="admin-actions">
           {s.phone && <a className="btn btn-line" href={`tel:${s.phone}`}><Phone size={16} /> Call</a>}
           {s.phone && <a className="btn btn-line" href={waLink(s.phone)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a>}
+          {s.user && <button className="btn btn-line" onClick={resetPassword}><KeyRound size={16} /> Reset password</button>}
           {!r.confirmed && <button className="btn btn-gold" onClick={() => setOpen(true)}><Check size={16} /> Confirm</button>}
         </div>
       )}
@@ -157,12 +134,12 @@ function RegistrationCard({ r, onChanged }) {
 }
 
 function InboxTab({ onChanged }) {
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState('confirmed');
   const state = useLoad(() => admin.registrations(status), [status]);
   return (
     <>
-      <Segmented value={status} onChange={setStatus} options={[['pending', 'Awaiting confirmation'], ['confirmed', 'Confirmed']]} />
-      <Loading state={state} empty={status === 'pending' ? 'No new registrations. 🎉' : 'No confirmed registrations yet.'}>
+      <Segmented value={status} onChange={setStatus} options={[['confirmed', 'Confirmed'], ['pending', 'Awaiting confirmation']]} />
+      <Loading state={state} empty={status === 'pending' ? 'Nothing to confirm. 🎉' : 'No confirmed registrations yet.'}>
         <ul className="admin-list">
           {state.data?.map((r) => <RegistrationCard key={r.id} r={r} onChanged={() => { state.reload(); onChanged(); }} />)}
         </ul>
@@ -342,22 +319,6 @@ function PlansTab() {
 
 // ---------------------------------------------------------------- Staff
 
-function TempPassword({ email, password, onClose }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => navigator.clipboard?.writeText(password).then(() => setCopied(true));
-  return (
-    <div className="temp-pw" role="status">
-      <div className="admin-card-head">
-        <b>Temporary password for {email}</b>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
-      </div>
-      <code>{password}</code>
-      <p className="muted small">Share it privately with the staff member. It’s shown only once — they can change it with “Forgot password”.</p>
-      <button className="btn btn-line" onClick={copy}><Copy size={16} /> {copied ? 'Copied' : 'Copy'}</button>
-    </div>
-  );
-}
-
 function StaffTab() {
   const me = getUser();
   const state = useLoad(() => admin.staff());
@@ -393,7 +354,7 @@ function StaffTab() {
         <form className="admin-panel" onSubmit={create}>
           <label className="field"><span className="field-label">Full name</span><input value={form.name} onChange={set('name')} required maxLength={80} /></label>
           <label className="field"><span className="field-label">Email</span><input type="email" value={form.email} onChange={set('email')} required autoCapitalize="none" /></label>
-          <label className="field"><span className="field-label">Phone <small className="muted">(for code login & password reset)</small></span><input type="tel" value={form.phone} onChange={set('phone')} placeholder="+91" /></label>
+          <label className="field"><span className="field-label">Phone <small className="muted">(can be used to log in)</small></span><input type="tel" value={form.phone} onChange={set('phone')} placeholder="+91" /></label>
           <label className="field"><span className="field-label">Role</span>
             <select value={form.role} onChange={set('role')}>
               <option value="COACH">Coach</option><option value="HEADCOACH">Head Coach</option><option value="SUPERADMIN">Super Admin</option>
@@ -450,7 +411,7 @@ function StaffTab() {
 export default function Admin() {
   const user = getUser();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('inbox');
+  const [tab, setTab] = useState('enquiries');
   const summary = useLoad(() => admin.summary().catch((e) => { if (e.status === 401) navigate('/login'); throw e; }));
 
   if (!user) return <Navigate to="/login" replace />;
@@ -468,7 +429,7 @@ export default function Admin() {
           </div>
           {s && (
             <div className="admin-stats">
-              <button onClick={() => setTab('inbox')}><b>{s.pendingRegistrations}</b><span>to confirm</span></button>
+              <button onClick={() => setTab('enquiries')}><b>{s.newEnquiries}</b><span>new enquiries</span></button>
               <button onClick={() => setTab('fees')}><b>{formatPrice(s.pendingFees.amount).replace('Free', '₹0')}</b><span>{s.pendingFees.count} unpaid</span></button>
               <div><b>{s.activeMembers}</b><span>active members</span></div>
             </div>
@@ -479,12 +440,14 @@ export default function Admin() {
           {TABS.map(([id, label, Icon]) => (
             <button key={id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
               <Icon size={18} /> {label}
+              {id === 'enquiries' && s?.newEnquiries > 0 && <i className="badge">{s.newEnquiries}</i>}
               {id === 'inbox' && s?.pendingRegistrations > 0 && <i className="badge">{s.pendingRegistrations}</i>}
             </button>
           ))}
         </nav>
 
         <div className="admin-body">
+          {tab === 'enquiries' && <EnquiriesTab onChanged={summary.reload} />}
           {tab === 'inbox' && <InboxTab onChanged={summary.reload} />}
           {tab === 'fees' && <FeesTab onChanged={summary.reload} />}
           {tab === 'plans' && <PlansTab />}

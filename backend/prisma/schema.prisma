@@ -75,6 +75,44 @@ model User {
   coach   Coach?
 }
 
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  TRIAL_BOOKED
+  /// Selected by the admin: an enrolment link has been created.
+  APPROVED
+  ENROLLED
+  CLOSED
+}
+
+/// Someone asking to join. No account exists until the academy approves and the player is enrolled.
+model Enquiry {
+  id              String        @id @default(cuid())
+  playerName      String
+  age             Int?
+  guardianName    String?
+  phone           String
+  email           String?
+  message         String?
+  /// Plan the family was looking at, if any (a copy of its name).
+  interest        String?
+  status          EnquiryStatus @default(NEW)
+  trialAt         DateTime?
+  adminNote       String?
+  /// Set on approval.
+  planId          String?
+  startsAt        DateTime?
+  /// SHA-256 of the enrolment link's token; the token itself is never stored.
+  inviteHash      String?       @unique
+  inviteExpiresAt DateTime?
+  studentId       String?       @unique
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+}
+
 model Student {
   id            String      @id @default(cuid())
   userId        String?     @unique

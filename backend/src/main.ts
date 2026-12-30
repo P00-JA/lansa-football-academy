@@ -19,7 +19,10 @@ async function bootstrap() {
     },
   });
 
-  app.getHttpAdapter().getInstance().disable('x-powered-by');
+  const server = app.getHttpAdapter().getInstance();
+  server.disable('x-powered-by');
+  // Hosted behind a proxy: use the visitor's address, not the proxy's, for the rate limits.
+  if (!isDev) server.set('trust proxy', 1);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.listen(process.env.PORT || 4000);
 }

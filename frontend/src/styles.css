@@ -146,7 +146,7 @@ h2.display { font-size: clamp(40px, 6vw, 84px); }
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--gold);
   transform: scaleX(0); transform-origin: left; transition: transform 0.3s var(--ease);
 }
-.navlinks > a:not(.btn):hover, .navlinks > a.active { color: var(--text); }
+.navlinks > a:not(.btn):hover, .navlinks > a.active:not(.btn) { color: var(--text); }
 .navlinks > a.active::after, .navlinks > a:not(.btn):hover::after { transform: scaleX(1); }
 .navlinks-n { display: none; }
 .nav-login { padding: 10px 18px; font-size: 14px; }
@@ -669,7 +669,7 @@ h2.display { font-size: clamp(40px, 6vw, 84px); }
     transition-delay: calc(var(--i) * 40ms);
   }
   .navlinks > a:not(.btn)::after { display: none; }
-  .navlinks > a.active { color: var(--gold); }
+  .navlinks > a.active:not(.btn) { color: var(--gold); }
   .nav.is-open .navlinks > a { transform: none; opacity: 1; }
   .navlinks-n { display: inline; font-family: var(--f-mono); font-size: 12px; color: var(--gold); }
   .nav-login { margin-top: 28px; padding: 16px; font-size: 16px; }

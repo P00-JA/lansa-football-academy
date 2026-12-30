@@ -5,11 +5,11 @@ import { FeeStatus, PaymentMethod, Prisma, Role } from '@prisma/client';
 import { IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma.service';
 import { Roles } from '../auth/auth.guard';
 import { MembershipService } from '../membership/membership.service';
 import { normalizePhone } from '../common/phone';
+import { tempPassword } from '../common/password';
 
 const trim = ({ value }) => (typeof value === 'string' ? value.trim() : value);
 const lower = ({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
@@ -44,12 +44,6 @@ class StaffUpdateDto {
   @IsOptional() @IsBoolean() active?: boolean;
 }
 
-/** A readable temporary password, e.g. "lansa-7k2m-q9xd". The staff member should change it after logging in. */
-function tempPassword() {
-  const s = randomBytes(6).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, 'x');
-  return `lansa-${s.slice(0, 4)}-${s.slice(4, 8)}`;
-}
-
 @Roles(Role.SUPERADMIN)
 @Controller('admin')
 export class AdminController {
@@ -59,12 +53,14 @@ export class AdminController {
 
   @Get('summary')
   async summary() {
-    const [pending, pendingFees, activeMembers] = await Promise.all([
+    const [newEnquiries, pending, pendingFees, activeMembers] = await Promise.all([
+      this.p.enquiry.count({ where: { status: 'NEW' } }),
       this.p.registration.count({ where: { confirmed: false } }),
       this.p.feePayment.aggregate({ where: { status: FeeStatus.PENDING }, _sum: { amount: true }, _count: true }),
       this.p.registration.count({ where: { confirmed: true, endsAt: { gt: new Date() } } }),
     ]);
     return {
+      newEnquiries,
       pendingRegistrations: pending,
       pendingFees: { count: pendingFees._count, amount: pendingFees._sum.amount ?? 0 },
       activeMembers,
@@ -86,7 +82,7 @@ export class AdminController {
         student: {
           select: {
             id: true, name: true, ageCategory: true, dateOfBirth: true, phone: true, guardianName: true,
-            medicalNotes: true, photoConsent: true, user: { select: { email: true } },
+            medicalNotes: true, photoConsent: true, user: { select: { id: true, email: true } },
           },
         },
       },
@@ -101,6 +97,16 @@ export class AdminController {
       payment: d.paid ? { method: d.method, reference: d.reference } : undefined,
     });
     return this.p.registration.findUnique({ where: { id }, include: { fees: true } });
+  }
+
+  /** For players who have forgotten their password: the admin passes on a temporary one. */
+  @Post('players/:userId/reset-password')
+  async resetPlayerPassword(@Param('userId') id: string) {
+    const target = await this.p.user.findFirst({ where: { id, role: Role.STUDENT_PARENT } });
+    if (!target) throw new NotFoundException('Player account not found');
+    const password = tempPassword();
+    await this.p.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 12) } });
+    return { temporaryPassword: password };
   }
 
   // ---------- Fees ----------

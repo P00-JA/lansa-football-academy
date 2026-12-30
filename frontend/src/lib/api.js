@@ -2,7 +2,7 @@ const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 
 // Server error codes → messages a parent can act on.
 const FRIENDLY = {
-  INVALID_CREDENTIALS: 'That email and password don’t match. Please try again.',
+  INVALID_CREDENTIALS: 'That login and password don’t match. Please try again.',
   TOO_MANY_ATTEMPTS: 'Too many attempts. Please wait 15 minutes and try again.',
   LOGIN_REQUIRED: 'Please log in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please log in again.',
@@ -53,12 +53,18 @@ const put = (path, body) => api(path, { method: 'PUT', body: JSON.stringify(body
 const del = (path) => api(path, { method: 'DELETE' });
 
 // Accounts
-export const login = (email, password) => post('/auth/login', { email, password });
-export const register = (payload) => post('/auth/register', payload);
+export const login = (identifier, password) => post('/auth/login', { identifier, password });
+export const authConfig = () => api('/auth/config');
+export const changePassword = (currentPassword, newPassword) => post('/auth/password/change', { currentPassword, newPassword });
 export const me = () => api('/auth/me');
 export const requestOtp = (phone, purpose) => post('/auth/otp/request', { phone, purpose });
 export const otpLogin = (phone, code) => post('/auth/otp/login', { phone, code });
 export const resetPassword = (phone, code, password) => post('/auth/password/reset', { phone, code, password });
+
+// Joining: enquiry first, then a private enrolment link once the academy approves
+export const submitEnquiry = (body) => post('/enquiries', body);
+export const fetchInvite = (token) => api(`/enrol/${encodeURIComponent(token)}`);
+export const enrol = (token, body) => post(`/enrol/${encodeURIComponent(token)}`, body);
 
 // Plans & payments
 export const fetchPlans = () => api('/plans');
@@ -70,6 +76,12 @@ export const verifyPayment = (body) => post('/payments/verify', body);
 // Super Admin
 export const admin = {
   summary: () => api('/admin/summary'),
+  enquiries: (group) => api(`/admin/enquiries?group=${group}`),
+  createEnquiry: (body) => post('/admin/enquiries', body),
+  updateEnquiry: (id, body) => patch(`/admin/enquiries/${id}`, body),
+  approveEnquiry: (id, body) => post(`/admin/enquiries/${id}/approve`, body),
+  enrolEnquiry: (id, body) => post(`/admin/enquiries/${id}/enrol`, body),
+  resetPlayerPassword: (userId) => post(`/admin/players/${userId}/reset-password`),
   registrations: (status) => api(`/admin/registrations?status=${status}`),
   confirm: (id, body) => post(`/admin/registrations/${id}/confirm`, body),
   fees: (status) => api(`/admin/fees${status ? `?status=${status}` : ''}`),
