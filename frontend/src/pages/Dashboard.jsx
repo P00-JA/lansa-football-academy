@@ -217,7 +217,7 @@ export default function Dashboard() {
             <ClipboardCheck size={22} />
             <div>
               <b>Coach tools</b>
-              <p>Take attendance, award marks, write player reviews, and add matches and photos.</p>
+              <p>Take attendance, award marks, write player reviews, and add matches and photos. You can also edit your profile on the Coaches page.</p>
               <Link className="btn btn-gold" to="/coach">Open coach tools</Link>
             </div>
           </div>

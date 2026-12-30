@@ -13,6 +13,8 @@ import { AdminEnquiriesController, EnquiriesController } from '../enquiries/enqu
 import { EnquiriesService } from '../enquiries/enquiries.service';
 import { MailService } from '../enquiries/mail.service';
 import { SettingsController } from '../settings/settings.controller';
+import { CoachProfilesController } from '../coach-profiles/coach-profiles.controller';
+import { CoachProfilesService } from '../coach-profiles/coach-profiles.service';
 import { SettingsService } from '../settings/settings.service';
 
 @Module({
@@ -31,8 +33,8 @@ import { SettingsService } from '../settings/settings.service';
       },
     }),
   ],
-  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController, SettingsController],
-  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService, SettingsService],
+  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController, SettingsController, CoachProfilesController],
+  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService, SettingsService, CoachProfilesService],
   exports: [AuthService],
 })
 export class AuthModule {}

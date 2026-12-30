@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Loader2, Trash2, Upload } from 'lucide-react';
 import { admin } from '../lib/api';
 import { applySettings, useAcademy } from '../lib/academy';
+import { shrinkImage } from '../lib/image';
 import { SQUAD_BY_CATEGORY } from '../data';
 import { Field } from '../components/form';
 import { useLoad } from '../components/admin';
@@ -13,25 +14,7 @@ const GROUPS = [
 ];
 const MAX_QR = 390_000;
 
-/** Shrinks the chosen picture so it is quick to load and small enough to keep in the database. */
-async function readQr(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode().catch(() => { throw new Error('That file isn’t a picture we can read. Try a PNG or JPG.'); });
-    const scale = Math.min(1, 800 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    for (const out of [c.toDataURL('image/png'), c.toDataURL('image/jpeg', 0.9), c.toDataURL('image/jpeg', 0.7)]) {
-      if (out.length <= MAX_QR) return out;
-    }
-    throw new Error('That picture is too large. Crop it to just the QR code and try again.');
-  } finally { URL.revokeObjectURL(url); }
-}
+const readQr = (file) => shrinkImage(file, { max: 800, limit: MAX_QR, png: true, tooLarge: 'That picture is too large. Crop it to just the QR code and try again.' });
 
 export default function SettingsTab() {
   const academy = useAcademy();

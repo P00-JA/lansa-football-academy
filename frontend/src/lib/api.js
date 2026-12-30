@@ -73,6 +73,10 @@ export const claimPayment = (feeId, reference) => post('/payments/claim', { feeI
 
 // Super Admin
 export const admin = {
+  coaches: () => api('/admin/coaches'),
+  createCoach: (body) => post('/admin/coaches', body),
+  updateCoach: (id, body) => patch(`/admin/coaches/${id}`, body),
+  removeCoach: (id) => del(`/admin/coaches/${id}`),
   settings: () => api('/admin/settings'),
   saveSettings: (body) => put('/admin/settings', body),
   summary: () => api('/admin/summary'),
@@ -97,11 +101,14 @@ export const admin = {
 
 // Public details shown on the website
 export const fetchSettings = () => api('/settings');
+export const fetchCoaches = () => api('/coaches').then((list) => list.map((c) => ({ ...c, photo: c.photo && `${BASE}${c.photo}` })));
 export const fetchMatches = () => api('/dashboard/matches');
 export const fetchGallery = () => api('/dashboard/gallery');
 
 // Coach tools (coaches, head coach, admin)
 export const coach = {
+  profile: () => api('/coach/profile'),
+  saveProfile: (body) => put('/coach/profile', body),
   scope: () => api('/coach/scope'),
   players: (category) => api(`/coach/players${category ? `?category=${category}` : ''}`),
   player: (id) => api(`/coach/players/${id}`),

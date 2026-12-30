@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import {
   ClipboardCheck, Users, CalendarDays, Images, UserCog, Check, X, Loader2, ChevronLeft, ChevronRight, Phone, HeartPulse,
-  Plus, Star, Trophy, Trash2, Pencil, MapPin, Clock, Camera, CameraOff, Upload, Search, ArrowLeft, LayoutDashboard,
+  Plus, Star, Trophy, Trash2, Pencil, MapPin, Clock, Camera, CameraOff, Upload, Search, ArrowLeft, LayoutDashboard, IdCard,
 } from 'lucide-react';
 import { coach, fetchMatches, fetchGallery, getUser } from '../lib/api';
 import { formatDate } from '../lib/plans';
 import { SQUAD_BY_CATEGORY } from '../data';
 import { Kicker } from '../components/ui';
+import MyCoachProfile from '../components/CoachProfile';
 
 const CATS = ['AGE_4_9', 'AGE_10_15', 'AGE_16_18', 'AGE_19_PLUS'];
 const SHORT = { AGE_4_9: '4–9', AGE_10_15: '10–15', AGE_16_18: '16–18', AGE_19_PLUS: '19+' };
@@ -929,6 +930,7 @@ export default function CoachTools() {
             )}
           </div>
           {me.role === 'SUPERADMIN' && <Link className="btn btn-line" to="/admin"><LayoutDashboard size={16} /> Admin</Link>}
+          {me.role !== 'SUPERADMIN' && <button className="btn btn-line" aria-pressed={tab === 'profile'} onClick={() => setTab('profile')}><IdCard size={16} /> My website profile</button>}
         </header>
 
         <nav className="admin-tabs" role="tablist">
@@ -951,6 +953,7 @@ export default function CoachTools() {
         ))}
         {scope.data && tab === 'matches' && <MatchesTab me={me} matches={matches} reloadMatches={reloadMatches} />}
         {scope.data && tab === 'gallery' && <GalleryTab me={me} scope={scope.data} />}
+        {tab === 'profile' && <MyCoachProfile />}
         {scope.data && tab === 'coaches' && lead && <CoachesTab />}
       </div>
     </section>

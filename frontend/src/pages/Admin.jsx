@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import {
-  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming, Settings,
+  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming, Settings, IdCard,
 } from 'lucide-react';
 import { admin, getUser } from '../lib/api';
 import { loadPlans, formatDuration, formatDate } from '../lib/plans';
@@ -9,6 +9,7 @@ import { SQUAD_BY_CATEGORY, formatPrice } from '../data';
 import { Loading, Segmented, Status, TempPassword, todayISO, useLoad, waLink } from '../components/admin';
 import EnquiriesTab from './AdminEnquiries';
 import SettingsTab from './AdminSettings';
+import CoachesTab from './AdminCoaches';
 
 const TABS = [
   ['enquiries', 'Enquiries', PhoneIncoming],
@@ -16,6 +17,7 @@ const TABS = [
   ['fees', 'Fees', Wallet],
   ['plans', 'Plans', Tags],
   ['staff', 'Staff', UserCog],
+  ['coaches', 'Coaches', IdCard],
   ['settings', 'Settings', Settings],
 ];
 const METHODS = [['CASH', 'Cash'], ['UPI', 'UPI'], ['CARD', 'Card'], ['BANK', 'Bank transfer'], ['OTHER', 'Other']];
@@ -461,6 +463,7 @@ export default function Admin() {
           {tab === 'fees' && <FeesTab onChanged={summary.reload} />}
           {tab === 'plans' && <PlansTab />}
           {tab === 'staff' && <StaffTab />}
+          {tab === 'coaches' && <CoachesTab />}
           {tab === 'settings' && <SettingsTab />}
         </div>
       </div>
