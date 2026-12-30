@@ -12,6 +12,8 @@ import { AdminController } from '../admin/admin.controller';
 import { AdminEnquiriesController, EnquiriesController } from '../enquiries/enquiries.controller';
 import { EnquiriesService } from '../enquiries/enquiries.service';
 import { MailService } from '../enquiries/mail.service';
+import { PlayersController } from '../players/players.controller';
+import { PlayersService } from '../players/players.service';
 import { SettingsController } from '../settings/settings.controller';
 import { CoachProfilesController } from '../coach-profiles/coach-profiles.controller';
 import { CoachProfilesService } from '../coach-profiles/coach-profiles.service';
@@ -33,8 +35,8 @@ import { SettingsService } from '../settings/settings.service';
       },
     }),
   ],
-  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController, SettingsController, CoachProfilesController],
-  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService, SettingsService, CoachProfilesService],
+  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController, SettingsController, CoachProfilesController, PlayersController],
+  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService, SettingsService, CoachProfilesService, PlayersService],
   exports: [AuthService],
 })
 export class AuthModule {}

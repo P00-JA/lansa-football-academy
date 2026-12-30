@@ -18,7 +18,7 @@ class DashboardController {
   @Get('leaderboard')
   leaderboard() {
     return this.p.leaderboardMark.groupBy({
-      by: ['studentId', 'category'], _sum: { marks: true }, orderBy: { _sum: { marks: 'desc' } },
+      by: ['studentId', 'category'], where: { student: { leftAt: null } }, _sum: { marks: true }, orderBy: { _sum: { marks: 'desc' } },
     });
   }
 

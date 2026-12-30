@@ -15,13 +15,13 @@ export class PaymentsService {
   async claim(userId: string, feeId: string, reference: string) {
     const fee = await this.p.feePayment.findFirst({ where: { id: feeId, student: { userId } }, include: { student: true } });
     if (!fee) throw new NotFoundException('Payment not found');
-    if (fee.status !== FeeStatus.PENDING) throw new BadRequestException('This fee has already been paid.');
+    if (fee.status !== FeeStatus.PENDING) throw new BadRequestException('This fee is no longer due.');
     if (!(await this.membership.isEnrolled(fee.studentId))) {
       throw new BadRequestException('The academy needs to confirm your place before you pay.');
     }
     if (fee.claimedRef === reference) return { claimed: true };
 
-    await this.p.feePayment.update({ where: { id: fee.id }, data: { claimedRef: reference, claimedAt: new Date() } });
+    await this.p.feePayment.update({ where: { id: fee.id }, data: { claimedRef: reference, claimedAt: new Date(), claimRejectedRef: null } });
     void this.mail.notifyAcademy(
       `Payment to check: ${fee.student.name}`,
       [

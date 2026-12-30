@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import {
-  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming, Settings, IdCard,
+  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming, Settings, IdCard, RotateCcw, X,
 } from 'lucide-react';
 import { admin, getUser } from '../lib/api';
 import { loadPlans, formatDuration, formatDate } from '../lib/plans';
@@ -10,6 +10,7 @@ import { Loading, Segmented, Status, TempPassword, todayISO, useLoad, waLink } f
 import EnquiriesTab from './AdminEnquiries';
 import SettingsTab from './AdminSettings';
 import CoachesTab from './AdminCoaches';
+import PlayersList from './AdminPlayers';
 
 const TABS = [
   ['enquiries', 'Enquiries', PhoneIncoming],
@@ -138,17 +139,24 @@ function RegistrationCard({ r, onChanged }) {
 }
 
 function InboxTab({ onChanged }) {
-  const [status, setStatus] = useState('confirmed');
-  const state = useLoad(() => admin.registrations(status), [status]);
+  const [view, setView] = useState('players');
   return (
     <>
-      <Segmented value={status} onChange={setStatus} options={[['confirmed', 'Confirmed'], ['pending', 'Awaiting confirmation']]} />
-      <Loading state={state} empty={status === 'pending' ? 'Nothing to confirm. 🎉' : 'No confirmed registrations yet.'}>
-        <ul className="admin-list">
-          {state.data?.map((r) => <RegistrationCard key={r.id} r={r} onChanged={() => { state.reload(); onChanged(); }} />)}
-        </ul>
-      </Loading>
+      <Segmented value={view} onChange={setView} options={[['players', 'Players'], ['pending', 'To confirm'], ['left', 'Left']]} />
+      {view === 'pending' ? <PendingList onChanged={onChanged} /> : <PlayersList key={view} left={view === 'left'} onChanged={onChanged} />}
     </>
+  );
+}
+
+/** New plans and renewals the admin hasn't confirmed yet. */
+function PendingList({ onChanged }) {
+  const state = useLoad(() => admin.registrations('pending'));
+  return (
+    <Loading state={state} empty="Nothing to confirm. 🎉">
+      <ul className="admin-list">
+        {state.data?.map((r) => <RegistrationCard key={r.id} r={r} onChanged={() => { state.reload(); onChanged(); }} />)}
+      </ul>
+    </Loading>
   );
 }
 
@@ -156,6 +164,7 @@ function InboxTab({ onChanged }) {
 
 function FeeRow({ f, onChanged }) {
   const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState(null); // 'undo' | 'reject'
   const [pay, setPay] = useState(f.claimedRef ? { method: 'UPI', reference: f.claimedRef } : { method: 'CASH', reference: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -166,12 +175,18 @@ function FeeRow({ f, onChanged }) {
     try { await admin.markPaid(f.id, { method: pay.method, reference: pay.reference || undefined }); onChanged(); }
     catch (e) { setErr(e.message); setBusy(false); }
   }
+  async function act(fn) {
+    setBusy(true); setErr('');
+    try { await fn(); setAsk(null); onChanged(); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  }
+  const chase = `Hi! We couldn't find your UPI payment of ${formatPrice(f.amount)} with reference ${f.claimRejectedRef}. Please check the number in your payment app and send it again from your dashboard on the academy website.`;
 
   return (
     <li className="admin-card">
       <div className="admin-card-head">
         <div>
-          <b className="admin-card-title">{f.student.name}</b>
+          <b className="admin-card-title">{f.student.name} {f.student.leftAt && <Status>Left</Status>}</b>
           <span className="muted">{f.plan} · {formatDate(f.createdAt)}</span>
         </div>
         <b className="admin-amount">{formatPrice(f.amount)}</b>
@@ -179,10 +194,13 @@ function FeeRow({ f, onChanged }) {
       <div className="admin-card-foot">
         {f.status === 'PAID'
           ? <Status tone="ok">Paid {formatDate(f.paidAt)} · {METHOD_LABEL[f.method] || f.method}{f.providerRef ? ` · ${f.providerRef}` : ''}</Status>
-          : <Status tone="warn">{f.claimedRef ? 'Payment to check' : 'Pending'}</Status>}
-        {f.status === 'PENDING' && !open && (
+          : f.status === 'EXPIRED' ? <Status>Cancelled</Status>
+            : <Status tone="warn">{f.claimedRef ? 'Payment to check' : 'Pending'}</Status>}
+        {f.status === 'PAID' && !ask && <button className="btn btn-line" onClick={() => setAsk('undo')}><RotateCcw size={16} /> Undo</button>}
+        {f.status === 'PENDING' && !open && !ask && (
           <div className="admin-actions">
             {f.student.phone && <a className="btn btn-line" href={`tel:${f.student.phone}`}><Phone size={16} /> Call</a>}
+            {f.claimedRef && <button className="btn btn-line" onClick={() => setAsk('reject')}><X size={16} /> Not received</button>}
             <button className="btn btn-gold" onClick={() => setOpen(true)}><Check size={16} /> Mark paid</button>
           </div>
         )}
@@ -190,6 +208,21 @@ function FeeRow({ f, onChanged }) {
       {f.status === 'PENDING' && f.claimedRef && (
         <p className="muted small">Says they paid by UPI on {formatDate(f.claimedAt)} · reference <b className="gold">{f.claimedRef}</b>. Check your UPI app or bank before marking it paid.</p>
       )}
+      {f.status === 'PENDING' && f.claimRejectedRef && (
+        <p className="muted small">Reference {f.claimRejectedRef} wasn’t found. Their dashboard asks them to check it.{f.student.phone && <> <a className="gold" href={`${waLink(f.student.phone)}?text=${encodeURIComponent(chase)}`} target="_blank" rel="noreferrer">Tell them on WhatsApp</a></>}</p>
+      )}
+      {ask && (
+        <div className="admin-panel">
+          <p className="small">{ask === 'undo'
+            ? `Change this back to unpaid?${f.startedMembership ? ' This payment started their membership, so that goes back to waiting too.' : ' Their membership dates stay the same.'}`
+            : `No payment found with reference ${f.claimedRef}? They’ll be asked to check it and send it again.`}</p>
+          <div className="admin-panel-actions">
+            <button type="button" className="btn btn-line" onClick={() => setAsk(null)}>Cancel</button>
+            <button type="button" className="btn btn-gold" disabled={busy} onClick={() => act(() => (ask === 'undo' ? admin.undoPaid(f.id) : admin.rejectReference(f.id)))}>{ask === 'undo' ? 'Mark as unpaid' : 'Ask them to check'}</button>
+          </div>
+        </div>
+      )}
+      {err && !open && <div className="form-error" role="alert">{err}</div>}
       {open && (
         <form className="admin-panel" onSubmit={save}>
           <PaymentFields value={pay} onChange={setPay} />
@@ -452,7 +485,7 @@ export default function Admin() {
               <Icon size={18} /> {label}
               {id === 'enquiries' && s?.newEnquiries > 0 && <i className="badge">{s.newEnquiries}</i>}
               {id === 'fees' && s?.paymentsToCheck > 0 && <i className="badge">{s.paymentsToCheck}</i>}
-              {id === 'inbox' && s?.pendingRegistrations > 0 && <i className="badge">{s.pendingRegistrations}</i>}
+              {id === 'inbox' && s?.pendingRegistrations + s?.readyToMoveUp > 0 && <i className="badge">{s.pendingRegistrations + s.readyToMoveUp}</i>}
             </button>
           ))}
         </nav>

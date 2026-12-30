@@ -133,8 +133,8 @@ model Enquiry {
 }
 
 model Student {
-  id            String      @id @default(cuid())
-  userId        String?     @unique
+  id            String       @id @default(cuid())
+  userId        String?      @unique
   name          String
   phone         String?
   dateOfBirth   DateTime?
@@ -145,8 +145,12 @@ model Student {
   /// When the parent/guardian (or adult player) agreed to the academy storing these details.
   consentAt     DateTime?
   /// Whether photos of this player may be posted in the gallery / socials.
-  photoConsent  Boolean     @default(false)
-  createdAt     DateTime    @default(now())
+  photoConsent  Boolean      @default(false)
+  /// Set when the player leaves. Their history is kept, but they can't log in and coaches no longer see them.
+  leftAt        DateTime?
+  /// The older squad the admin chose not to move this player to yet.
+  squadKeptFor  AgeCategory?
+  createdAt     DateTime     @default(now())
 
   user          User?               @relation(fields: [userId], references: [id])
   fees          FeePayment[]
@@ -230,23 +234,27 @@ model Registration {
 }
 
 model FeePayment {
-  id              String         @id @default(cuid())
-  studentId       String
-  registrationId  String?
-  amount          Int
-  plan            String
-  status          FeeStatus      @default(PENDING)
-  method          PaymentMethod?
-  paidAt          DateTime?
-  dueDate         DateTime?
+  id                String         @id @default(cuid())
+  studentId         String
+  registrationId    String?
+  amount            Int
+  plan              String
+  status            FeeStatus      @default(PENDING)
+  method            PaymentMethod?
+  paidAt            DateTime?
+  dueDate           DateTime?
   /// Razorpay order id while an online payment is in progress.
-  providerOrderId String?        @unique
+  providerOrderId   String?        @unique
   /// Razorpay payment id, or a receipt / UPI reference recorded by the admin.
-  providerRef     String?
+  providerRef       String?
   /// UPI reference the member says they paid with. The admin checks it before marking the fee paid.
-  claimedRef      String?
-  claimedAt       DateTime?
-  createdAt       DateTime       @default(now())
+  claimedRef        String?
+  claimedAt         DateTime?
+  /// The last reference the admin couldn't match to a payment. Shown to the member so they can correct it.
+  claimRejectedRef  String?
+  /// True when marking this fee paid also started the membership, so undoing the payment takes that back too.
+  startedMembership Boolean        @default(false)
+  createdAt         DateTime       @default(now())
 
   student      Student       @relation(fields: [studentId], references: [id])
   registration Registration? @relation(fields: [registrationId], references: [id])

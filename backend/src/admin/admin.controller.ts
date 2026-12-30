@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma.service';
 import { Roles } from '../auth/auth.guard';
 import { MembershipService } from '../membership/membership.service';
+import { PlayersService } from '../players/players.service';
 import { normalizePhone } from '../common/phone';
 import { tempPassword } from '../common/password';
 
@@ -47,18 +48,19 @@ class StaffUpdateDto {
 @Roles(Role.SUPERADMIN)
 @Controller('admin')
 export class AdminController {
-  constructor(private p: PrismaService, private membership: MembershipService) {}
+  constructor(private p: PrismaService, private membership: MembershipService, private players: PlayersService) {}
 
   // ---------- Overview ----------
 
   @Get('summary')
   async summary() {
-    const [newEnquiries, pending, pendingFees, paymentsToCheck, activeMembers] = await Promise.all([
+    const [newEnquiries, pending, pendingFees, paymentsToCheck, activeMembers, readyToMoveUp] = await Promise.all([
       this.p.enquiry.count({ where: { status: 'NEW' } }),
-      this.p.registration.count({ where: { confirmed: false } }),
+      this.p.registration.count({ where: { confirmed: false, student: { leftAt: null } } }),
       this.p.feePayment.aggregate({ where: { status: FeeStatus.PENDING }, _sum: { amount: true }, _count: true }),
       this.p.feePayment.count({ where: { status: FeeStatus.PENDING, claimedAt: { not: null } } }),
-      this.p.registration.count({ where: { confirmed: true, endsAt: { gt: new Date() } } }),
+      this.p.registration.count({ where: { confirmed: true, endsAt: { gt: new Date() }, student: { leftAt: null } } }),
+      this.players.readyToMoveUp(),
     ]);
     return {
       newEnquiries,
@@ -66,6 +68,7 @@ export class AdminController {
       paymentsToCheck,
       pendingFees: { count: pendingFees._count, amount: pendingFees._sum.amount ?? 0 },
       activeMembers,
+      readyToMoveUp,
     };
   }
 
@@ -74,7 +77,7 @@ export class AdminController {
   @Get('registrations')
   registrations(@Query('status') status = 'pending') {
     const where: Prisma.RegistrationWhereInput =
-      status === 'pending' ? { confirmed: false } : status === 'confirmed' ? { confirmed: true } : {};
+      status === 'pending' ? { confirmed: false, student: { leftAt: null } } : status === 'confirmed' ? { confirmed: true } : {};
     return this.p.registration.findMany({
       where,
       orderBy: { createdAt: status === 'pending' ? 'asc' : 'desc' },
@@ -120,7 +123,7 @@ export class AdminController {
       where,
       orderBy: { createdAt: 'desc' },
       take: 300,
-      include: { student: { select: { name: true, phone: true, ageCategory: true } } },
+      include: { student: { select: { name: true, phone: true, ageCategory: true, leftAt: true } } },
     });
   }
 
@@ -128,13 +131,48 @@ export class AdminController {
   async markPaid(@Param('id') id: string, @Body() d: MarkPaidDto) {
     const fee = await this.p.feePayment.findUnique({ where: { id } });
     if (!fee) throw new NotFoundException('Fee not found');
-    if (fee.status === FeeStatus.PAID) throw new BadRequestException('This fee is already marked as paid.');
-    await this.p.feePayment.update({
-      where: { id }, data: { status: FeeStatus.PAID, paidAt: new Date(), method: d.method, providerRef: d.reference || null },
-    });
     // Paying is the strongest signal the player is in — confirm the registration if it isn't yet.
-    if (fee.registrationId) await this.membership.activate(fee.registrationId);
+    const starts = !!fee.registrationId && !(await this.p.registration.findUnique({ where: { id: fee.registrationId } }))?.confirmed;
+    const { count } = await this.p.feePayment.updateMany({
+      where: { id, status: FeeStatus.PENDING },
+      data: {
+        status: FeeStatus.PAID, paidAt: new Date(), method: d.method, providerRef: d.reference || null, claimRejectedRef: null, startedMembership: starts,
+      },
+    });
+    if (!count) throw new BadRequestException(fee.status === FeeStatus.EXPIRED ? 'This fee was cancelled.' : 'This fee is already marked as paid.');
+    if (starts) await this.membership.activate(fee.registrationId);
     return this.p.feePayment.findUnique({ where: { id } });
+  }
+
+  /** Corrects a fee marked paid by mistake. If that payment also started a membership, the membership goes back to waiting. */
+  @Post('fees/:id/undo-paid')
+  async undoPaid(@Param('id') id: string) {
+    const fee = await this.p.feePayment.findUnique({ where: { id } });
+    if (!fee) throw new NotFoundException('Fee not found');
+    await this.p.$transaction(async (tx) => {
+      const { count } = await tx.feePayment.updateMany({
+        where: { id, status: FeeStatus.PAID },
+        data: { status: FeeStatus.PENDING, paidAt: null, method: null, providerRef: null, startedMembership: false },
+      });
+      if (!count) throw new BadRequestException('This fee isn’t marked as paid.');
+      if (fee.startedMembership && fee.registrationId) {
+        await tx.registration.update({ where: { id: fee.registrationId }, data: { confirmed: false, confirmedAt: null, startsAt: null, endsAt: null } });
+      }
+    });
+    return { ok: true };
+  }
+
+  /** The reference a member sent doesn't match any payment received. They're asked to check it and send it again. */
+  @Post('fees/:id/reject-reference')
+  async rejectReference(@Param('id') id: string) {
+    const fee = await this.p.feePayment.findUnique({ where: { id } });
+    if (!fee) throw new NotFoundException('Fee not found');
+    const { count } = await this.p.feePayment.updateMany({
+      where: { id, status: FeeStatus.PENDING, claimedRef: fee.claimedRef ?? '' },
+      data: { claimRejectedRef: fee.claimedRef, claimedRef: null, claimedAt: null },
+    });
+    if (!count) throw new BadRequestException('There’s no payment reference to reject. Refresh the page.');
+    return { ok: true };
   }
 
   // ---------- Staff accounts ----------

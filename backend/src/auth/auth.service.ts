@@ -162,7 +162,7 @@ export class AuthService {
     const fee = latest?.fees[0];
 
     const board = await this.p.leaderboardMark.groupBy({
-      by: ['studentId'], where: { category: s.ageCategory }, _sum: { marks: true }, orderBy: { _sum: { marks: 'desc' } },
+      by: ['studentId'], where: { category: s.ageCategory, student: { leftAt: null } }, _sum: { marks: true }, orderBy: { _sum: { marks: 'desc' } },
     });
     const idx = board.findIndex((b) => b.studentId === s.id);
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -179,7 +179,7 @@ export class AuthService {
         confirmed: latest.confirmed, startsAt: latest.startsAt, endsAt: latest.endsAt,
       },
       membership: current ? { plan: current.plan, startsAt: current.startsAt, endsAt: current.endsAt } : null,
-      fee: fee && { id: fee.id, plan: fee.plan, amount: fee.amount, status: fee.status, paidAt: fee.paidAt, method: fee.method, claimedRef: fee.claimedRef },
+      fee: fee && { id: fee.id, plan: fee.plan, amount: fee.amount, status: fee.status, paidAt: fee.paidAt, method: fee.method, claimedRef: fee.claimedRef, claimRejectedRef: fee.claimRejectedRef },
       everOnPaidPlan: regs.some((r) => r.amount > 0),
       whatsappLink: anyConfirmed ? await this.settings.groupLink(s.ageCategory) : null,
       upi: anyConfirmed && fee?.status === FeeStatus.PENDING ? await this.settings.upi() : null,

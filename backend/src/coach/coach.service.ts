@@ -91,7 +91,7 @@ export class CoachService {
     const since = new Date(Date.now() - 30 * DAY);
     const [students, marks, attendance] = await Promise.all([
       this.p.student.findMany({
-        where: { ageCategory: { in: cats } },
+        where: { ageCategory: { in: cats }, leftAt: null },
         include: {
           user: { select: { phone: true, email: true } },
           registrations: { select: { confirmed: true, startsAt: true, endsAt: true, plan: true } },
@@ -100,7 +100,7 @@ export class CoachService {
         orderBy: { name: 'asc' },
       }),
       this.p.leaderboardMark.groupBy({ by: ['studentId', 'category'], where: { category: { in: cats } }, _sum: { marks: true } }),
-      this.p.attendance.groupBy({ by: ['studentId', 'present'], where: { category: { in: cats }, date: { gte: since } }, _count: true }),
+      this.p.attendance.groupBy({ by: ['studentId', 'present'], where: { student: { ageCategory: { in: cats } }, date: { gte: since } }, _count: true }),
     ]);
 
     // Rank within each squad by total marks.
@@ -157,7 +157,8 @@ export class CoachService {
       guardianName: s.guardianName, phone: s.user?.phone ?? s.phone, medicalNotes: s.medicalNotes, photoConsent: s.photoConsent,
       ...membershipStatus(s.registrations),
       plan: s.registrations[0]?.plan ?? null,
-      marksTotal: s.marks.reduce((a, m) => a + m.marks, 0),
+      // Marks count towards the squad they were earned in, so the total matches the current squad's leaderboard.
+      marksTotal: s.marks.filter((m) => m.category === s.ageCategory).reduce((a, m) => a + m.marks, 0),
       marks: s.marks.map((m) => ({ id: m.id, marks: m.marks, note: m.note, by: names[m.coachId] ?? 'Coach', byMe: m.coachId === u.sub, createdAt: m.createdAt })),
       reviews: s.reviews.map((r) => ({
         id: r.id, rating: r.rating, comment: r.comment, match: r.matchId ? matchName[r.matchId] ?? null : null,
@@ -191,8 +192,8 @@ export class CoachService {
       players: students
         .map((s) => ({
           id: s.id, name: s.name,
-          active: activeOnDay(s.registrations, day),
-          status: membershipStatus(s.registrations).status,
+          active: activeOnDay(s.registrations, day) && (!s.leftAt || +s.leftAt >= +day + DAY),
+          status: s.leftAt ? 'none' : membershipStatus(s.registrations).status,
           present: s.id in byStudent ? byStudent[s.id] : null,
         }))
         .filter((s) => s.active || s.present !== null || s.status === 'pending' || s.status === 'upcoming'),
@@ -209,7 +210,7 @@ export class CoachService {
     await this.p.$transaction(records.map((r) => this.p.attendance.upsert({
       where: { studentId_date: { studentId: r.studentId, date: day } },
       create: { studentId: r.studentId, date: day, present: r.present, category, markedById: u.sub },
-      update: { present: r.present, markedById: u.sub },
+      update: { present: r.present, category, markedById: u.sub },
     })));
     return this.attendanceSheet(u, category, dateStr);
   }

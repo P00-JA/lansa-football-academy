@@ -51,6 +51,7 @@ export default function PayUpi({ fee, upi, onSent }) {
   const note = `${fee.plan} plan`;
   return (
     <div className="upi-box">
+      {fee.claimRejectedRef && <p className="form-error" role="alert">We couldn’t find a payment with reference {fee.claimRejectedRef}. If you’ve already paid, don’t pay again: check the number in your UPI app and enter it below.</p>}
       <p><b>1. Pay {formatPrice(fee.amount)} by UPI</b></p>
       <UpiQr upi={upi} amount={fee.amount} note={note} />
       {upi.id && (

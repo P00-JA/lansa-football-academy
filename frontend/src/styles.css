@@ -944,3 +944,8 @@ html { -webkit-tap-highlight-color: transparent; }
 .cta-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .cta-band > div { min-width: 0; }
 .cta-band p { overflow-wrap: anywhere; }
+
+/* ---------- Admin players ---------- */
+.admin-panel-actions { flex-wrap: wrap; }
+.admin-body > .search { margin-bottom: 14px; }
+.admin-card { min-width: 0; }
