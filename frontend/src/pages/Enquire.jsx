@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, Loader2, MessageCircle, PartyPopper, Phone } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { ACADEMY } from '../data';
 import { getUser, submitEnquiry } from '../lib/api';
 import { usePlans } from '../lib/plans';
 import { Field } from '../components/form';
 import { AuthSwitch } from './Login';
+import { useAcademy } from '../lib/academy';
 
 /** First step for every new player: ask for a call back. No account or payment yet. */
 export default function Enquire() {
+  const ACADEMY = useAcademy();
   const [params] = useSearchParams();
   const { plans } = usePlans();
   const [f, setF] = useState({ playerName: '', age: '', guardianName: '', phone: '', email: '', message: '', website: '' });

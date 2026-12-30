@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, Mail, MessageCircle } from 'lucide-react';
-import { ACADEMY } from '../data';
 import { PageHeader, Reveal } from '../components/ui';
+import { useAcademy } from '../lib/academy';
 
 const ROLES = [
   ['Coach', 'Lead sessions and help players grow on and off the ball.'],
@@ -10,6 +10,7 @@ const ROLES = [
 ];
 
 export default function Career() {
+  const ACADEMY = useAcademy();
   return (
     <>
       <PageHeader

@@ -69,12 +69,12 @@ export const enrol = (token, body) => post(`/enrol/${encodeURIComponent(token)}`
 // Plans & payments
 export const fetchPlans = () => api('/plans');
 export const changePlan = (planId) => post('/membership/plan', { planId });
-export const paymentConfig = () => api('/payments/config');
-export const createPaymentOrder = (feeId) => post('/payments/order', { feeId });
-export const verifyPayment = (body) => post('/payments/verify', body);
+export const claimPayment = (feeId, reference) => post('/payments/claim', { feeId, reference });
 
 // Super Admin
 export const admin = {
+  settings: () => api('/admin/settings'),
+  saveSettings: (body) => put('/admin/settings', body),
   summary: () => api('/admin/summary'),
   enquiries: (group) => api(`/admin/enquiries?group=${group}`),
   createEnquiry: (body) => post('/admin/enquiries', body),
@@ -95,7 +95,8 @@ export const admin = {
   resetStaffPassword: (id) => post(`/admin/staff/${id}/reset-password`),
 };
 
-// Public lists shown on the website
+// Public details shown on the website
+export const fetchSettings = () => api('/settings');
 export const fetchMatches = () => api('/dashboard/matches');
 export const fetchGallery = () => api('/dashboard/gallery');
 

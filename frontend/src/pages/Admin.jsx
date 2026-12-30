@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import {
-  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming,
+  Inbox, Wallet, Tags, UserCog, Phone, MessageCircle, Check, Loader2, Plus, KeyRound, HeartPulse, Camera, CameraOff, Pencil, PhoneIncoming, Settings,
 } from 'lucide-react';
 import { admin, getUser } from '../lib/api';
 import { loadPlans, formatDuration, formatDate } from '../lib/plans';
 import { SQUAD_BY_CATEGORY, formatPrice } from '../data';
 import { Loading, Segmented, Status, TempPassword, todayISO, useLoad, waLink } from '../components/admin';
 import EnquiriesTab from './AdminEnquiries';
+import SettingsTab from './AdminSettings';
 
 const TABS = [
   ['enquiries', 'Enquiries', PhoneIncoming],
@@ -15,9 +16,10 @@ const TABS = [
   ['fees', 'Fees', Wallet],
   ['plans', 'Plans', Tags],
   ['staff', 'Staff', UserCog],
+  ['settings', 'Settings', Settings],
 ];
 const METHODS = [['CASH', 'Cash'], ['UPI', 'UPI'], ['CARD', 'Card'], ['BANK', 'Bank transfer'], ['OTHER', 'Other']];
-const METHOD_LABEL = { ...Object.fromEntries(METHODS), ONLINE: 'Online (Razorpay)' };
+const METHOD_LABEL = { ...Object.fromEntries(METHODS), ONLINE: 'Online' };
 const ROLE_LABEL = { SUPERADMIN: 'Super Admin', HEADCOACH: 'Head Coach', COACH: 'Coach' };
 function PaymentFields({ value, onChange }) {
   return (
@@ -152,7 +154,7 @@ function InboxTab({ onChanged }) {
 
 function FeeRow({ f, onChanged }) {
   const [open, setOpen] = useState(false);
-  const [pay, setPay] = useState({ method: 'CASH', reference: '' });
+  const [pay, setPay] = useState(f.claimedRef ? { method: 'UPI', reference: f.claimedRef } : { method: 'CASH', reference: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -175,7 +177,7 @@ function FeeRow({ f, onChanged }) {
       <div className="admin-card-foot">
         {f.status === 'PAID'
           ? <Status tone="ok">Paid {formatDate(f.paidAt)} · {METHOD_LABEL[f.method] || f.method}{f.providerRef ? ` · ${f.providerRef}` : ''}</Status>
-          : <Status tone="warn">Pending</Status>}
+          : <Status tone="warn">{f.claimedRef ? 'Payment to check' : 'Pending'}</Status>}
         {f.status === 'PENDING' && !open && (
           <div className="admin-actions">
             {f.student.phone && <a className="btn btn-line" href={`tel:${f.student.phone}`}><Phone size={16} /> Call</a>}
@@ -183,6 +185,9 @@ function FeeRow({ f, onChanged }) {
           </div>
         )}
       </div>
+      {f.status === 'PENDING' && f.claimedRef && (
+        <p className="muted small">Says they paid by UPI on {formatDate(f.claimedAt)} · reference <b className="gold">{f.claimedRef}</b>. Check your UPI app or bank before marking it paid.</p>
+      )}
       {open && (
         <form className="admin-panel" onSubmit={save}>
           <PaymentFields value={pay} onChange={setPay} />
@@ -197,6 +202,9 @@ function FeeRow({ f, onChanged }) {
   );
 }
 
+/** Payments a member has reported come first. */
+const toCheck = (f) => (f.status === 'PENDING' && f.claimedRef ? 1 : 0);
+
 function FeesTab({ onChanged }) {
   const [status, setStatus] = useState('PENDING');
   const state = useLoad(() => admin.fees(status), [status]);
@@ -207,7 +215,7 @@ function FeesTab({ onChanged }) {
       {state.data?.length > 0 && <p className="muted admin-total">{state.data.length} fee{state.data.length === 1 ? '' : 's'} · {formatPrice(total)}</p>}
       <Loading state={state} empty={status === 'PENDING' ? 'Nothing outstanding. 🎉' : 'No fees yet.'}>
         <ul className="admin-list">
-          {state.data?.map((f) => <FeeRow key={f.id} f={f} onChanged={() => { state.reload(); onChanged(); }} />)}
+          {[...(state.data || [])].sort((a, b) => toCheck(b) - toCheck(a)).map((f) => <FeeRow key={f.id} f={f} onChanged={() => { state.reload(); onChanged(); }} />)}
         </ul>
       </Loading>
     </>
@@ -441,6 +449,7 @@ export default function Admin() {
             <button key={id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
               <Icon size={18} /> {label}
               {id === 'enquiries' && s?.newEnquiries > 0 && <i className="badge">{s.newEnquiries}</i>}
+              {id === 'fees' && s?.paymentsToCheck > 0 && <i className="badge">{s.paymentsToCheck}</i>}
               {id === 'inbox' && s?.pendingRegistrations > 0 && <i className="badge">{s.pendingRegistrations}</i>}
             </button>
           ))}
@@ -452,6 +461,7 @@ export default function Admin() {
           {tab === 'fees' && <FeesTab onChanged={summary.reload} />}
           {tab === 'plans' && <PlansTab />}
           {tab === 'staff' && <StaffTab />}
+          {tab === 'settings' && <SettingsTab />}
         </div>
       </div>
     </section>

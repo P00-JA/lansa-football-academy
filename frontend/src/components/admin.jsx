@@ -5,7 +5,7 @@ import { Copy, Loader2, X } from 'lucide-react';
 
 /** Today on the user's calendar (not UTC, which is still yesterday until 5:30 AM in India). */
 export const todayISO = () => new Date().toLocaleDateString('en-CA');
-export const waLink = (phone) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}`;
+export { waLink } from '../lib/academy';
 
 /** Load data, with loading / error state and a reload function. */
 export function useLoad(fn, deps = []) {

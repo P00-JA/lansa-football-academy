@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, Phone, PartyPopper, Store, MessageCircle } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { ACADEMY, formatPrice } from '../data';
+import { formatPrice } from '../data';
 import { getUser, me, changePlan } from '../lib/api';
 import { usePlans, formatDuration, formatDate } from '../lib/plans';
-import PayOnline from '../components/PayOnline';
+import PayUpi from '../components/PayUpi';
+import { useAcademy } from '../lib/academy';
 
 function PlanPicker({ plans, value, onChange, currentId, trialLocked }) {
   if (!plans) return <p className="muted dash-loading"><Loader2 className="spin" size={18} /> Loading plans…</p>;
@@ -32,6 +33,7 @@ function PlanPicker({ plans, value, onChange, currentId, trialLocked }) {
 
 /** After a plan change: how to pay, and what happens next. */
 function Done({ playerName }) {
+  const ACADEMY = useAcademy();
   const [profile, setProfile] = useState(null);
   const [offline, setOffline] = useState(false);
   const [err, setErr] = useState('');
@@ -57,11 +59,11 @@ function Done({ playerName }) {
       {due && !offline && (
         <div className="pay-choice">
           <h2>How would you like to pay {formatPrice(fee.amount)}?</h2>
-          {profile.onlinePayments && <PayOnline feeId={fee.id} amount={fee.amount} onPaid={refresh} />}
+          {profile.upi && <PayUpi fee={fee} upi={profile.upi} onSent={refresh} />}
           <button type="button" className="btn btn-line btn-lg btn-block" onClick={() => setOffline(true)}>
             <Store size={18} /> Pay at the academy
           </button>
-          <p className="muted">{profile.onlinePayments ? 'UPI, cards and net banking online — or cash / UPI when you visit.' : 'Pay by cash or UPI when you visit. Online payment is coming soon.'}</p>
+          <p className="muted">Your new plan starts once the academy has confirmed the payment.</p>
         </div>
       )}
 

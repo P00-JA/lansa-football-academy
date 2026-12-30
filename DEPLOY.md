@@ -19,7 +19,7 @@ Check each service's current limits before relying on them.
 
 ## 3. API
 1. In Render choose **New > Blueprint** and pick this repository. It reads `render.yaml`.
-2. Fill in `DATABASE_URL` (Neon), `RESEND_API_KEY`, `ENQUIRY_EMAIL_TO` (the academy's email), and the Razorpay, Cloudinary and WhatsApp group values from your local `backend/.env`. Put `https://example.com` in `FRONTEND_URL` for now.
+2. Fill in `DATABASE_URL` (Neon), `RESEND_API_KEY`, `ENQUIRY_EMAIL_TO` (the academy's email), and the Cloudinary values from your local `backend/.env`. Put `https://example.com` in `FRONTEND_URL` for now.
 3. Copy the API's address, for example `https://lansa-academy-api.onrender.com`.
 
 ## 4. Website
@@ -39,6 +39,9 @@ npm run prisma:seed
 
 Close that window afterwards. Run it again at any time to reset a locked-out admin's password.
 Never run `sample-users.cjs` on the live database; it refuses anything that isn't on this computer.
+
+## 6. Academy details
+Log in as the admin and open **Admin > Settings** to add the phone number, Instagram, WhatsApp group links and UPI details. Pay a small amount to the UPI details yourself to check them.
 
 ## Later: phone codes
 Phone codes are off until `SMS_PROVIDER` is set to `msg91` or `twilio`, both of which charge per message. Members can already log in with their phone number and password.

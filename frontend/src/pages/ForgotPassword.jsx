@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, MessageCircle, Phone } from 'lucide-react';
 import crest from '../assets/crest.png';
 import { authConfig, requestOtp, resetPassword, saveSession } from '../lib/api';
-import { ACADEMY } from '../data';
 import { PasswordInput, useCountdown } from './Login';
+import { useAcademy } from '../lib/academy';
 
 export default function ForgotPassword() {
+  const ACADEMY = useAcademy();
   const navigate = useNavigate();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');

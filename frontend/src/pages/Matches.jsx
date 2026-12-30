@@ -4,7 +4,8 @@ import crest from '../assets/crest.png';
 import { PageHeader, Reveal } from '../components/ui';
 import Football from '../components/Football';
 import { fetchMatches } from '../lib/api';
-import { ACADEMY, SQUAD_BY_CATEGORY } from '../data';
+import { SQUAD_BY_CATEGORY } from '../data';
+import { useAcademy } from '../lib/academy';
 
 const day = (d) => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const time = (d) => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -115,6 +116,7 @@ function SeasonRecord({ results }) {
 }
 
 export default function Matches() {
+  const ACADEMY = useAcademy();
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState('');
   const load = () => fetchMatches().then(setMatches).catch((e) => setError(e.message));
@@ -151,7 +153,7 @@ export default function Matches() {
             ? <Scoreboard m={next} label="Next fixture" />
             : !live.length && (
               <p className="muted center-text">
-                No upcoming fixtures right now. Follow us on <a className="gold" href={ACADEMY.instagram} target="_blank" rel="noreferrer">Instagram</a> for match-day updates.
+                No upcoming fixtures right now.{ACADEMY.instagram && <> Follow us on <a className="gold" href={ACADEMY.instagram} target="_blank" rel="noreferrer">Instagram</a> for match-day updates.</>}
               </p>
             ))}
 

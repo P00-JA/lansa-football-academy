@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, Loader2, MessageCircle, Phone } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { ACADEMY, formatPrice } from '../data';
+import { formatPrice } from '../data';
 import { clearSession, enrol, fetchInvite, login, saveSession } from '../lib/api';
 import { formatDuration } from '../lib/plans';
 import { EMPTY_PLAYER, PlayerFields, checkPlayer, playerPayload } from '../components/form';
+import { useAcademy } from '../lib/academy';
 
 /** Opened from the private link the academy sends to a selected player. */
 export default function Enrol() {
+  const ACADEMY = useAcademy();
   const { token } = useParams();
   const navigate = useNavigate();
   const [invite, setInvite] = useState(null);

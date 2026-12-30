@@ -6,9 +6,8 @@ import { FeeStatus, OtpPurpose, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma.service';
-import { MembershipService, whatsappLink } from '../membership/membership.service';
 import { SmsService } from '../sms/sms.service';
-import { PaymentsService } from '../payments/payments.service';
+import { SettingsService } from '../settings/settings.service';
 import { normalizePhone } from '../common/phone';
 import { phoneOrFail } from '../common/player';
 
@@ -27,9 +26,8 @@ export class AuthService {
   constructor(
     private p: PrismaService,
     private jwt: JwtService,
-    private membership: MembershipService,
     private sms: SmsService,
-    private payments: PaymentsService,
+    private settings: SettingsService,
   ) {}
 
   private session(u: Pick<User, 'id' | 'email' | 'role' | 'name'>) {
@@ -153,7 +151,6 @@ export class AuthService {
     const base = {
       id: u.id, email: u.email, phone: u.phone, role: u.role,
       name: u.name ?? u.coach?.name ?? u.student?.name ?? null,
-      onlinePayments: this.payments.enabled,
     };
     const s = u.student;
     if (!s) return base;
@@ -182,9 +179,10 @@ export class AuthService {
         confirmed: latest.confirmed, startsAt: latest.startsAt, endsAt: latest.endsAt,
       },
       membership: current ? { plan: current.plan, startsAt: current.startsAt, endsAt: current.endsAt } : null,
-      fee: fee && { id: fee.id, plan: fee.plan, amount: fee.amount, status: fee.status, paidAt: fee.paidAt, method: fee.method },
+      fee: fee && { id: fee.id, plan: fee.plan, amount: fee.amount, status: fee.status, paidAt: fee.paidAt, method: fee.method, claimedRef: fee.claimedRef },
       everOnPaidPlan: regs.some((r) => r.amount > 0),
-      whatsappLink: anyConfirmed ? whatsappLink(s.ageCategory) : null,
+      whatsappLink: anyConfirmed ? await this.settings.groupLink(s.ageCategory) : null,
+      upi: anyConfirmed && fee?.status === FeeStatus.PENDING ? await this.settings.upi() : null,
       enrolled: anyConfirmed,
       rank: idx >= 0 ? idx + 1 : null,
       rating: s.reviews[0]?.rating ?? null,

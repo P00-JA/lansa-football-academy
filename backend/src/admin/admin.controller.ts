@@ -53,15 +53,17 @@ export class AdminController {
 
   @Get('summary')
   async summary() {
-    const [newEnquiries, pending, pendingFees, activeMembers] = await Promise.all([
+    const [newEnquiries, pending, pendingFees, paymentsToCheck, activeMembers] = await Promise.all([
       this.p.enquiry.count({ where: { status: 'NEW' } }),
       this.p.registration.count({ where: { confirmed: false } }),
       this.p.feePayment.aggregate({ where: { status: FeeStatus.PENDING }, _sum: { amount: true }, _count: true }),
+      this.p.feePayment.count({ where: { status: FeeStatus.PENDING, claimedAt: { not: null } } }),
       this.p.registration.count({ where: { confirmed: true, endsAt: { gt: new Date() } } }),
     ]);
     return {
       newEnquiries,
       pendingRegistrations: pending,
+      paymentsToCheck,
       pendingFees: { count: pendingFees._count, amount: pendingFees._sum.amount ?? 0 },
       activeMembers,
     };

@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Phone, Footprints, Users } from 'lucide-react';
-import { ACADEMY } from '../data';
 import { usePlans, formatDuration } from '../lib/plans';
 import { PageHeader, Reveal, Kicker } from '../components/ui';
+import { useAcademy } from '../lib/academy';
 
 const STEPS = [
   [Phone, 'Enquire', 'Leave your name and number. It takes a minute, and the academy calls you back.'],
@@ -12,6 +12,7 @@ const STEPS = [
 ];
 
 export default function Registration() {
+  const ACADEMY = useAcademy();
   const { plans, error } = usePlans();
   return (
     <>

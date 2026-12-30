@@ -12,6 +12,8 @@ import { AdminController } from '../admin/admin.controller';
 import { AdminEnquiriesController, EnquiriesController } from '../enquiries/enquiries.controller';
 import { EnquiriesService } from '../enquiries/enquiries.service';
 import { MailService } from '../enquiries/mail.service';
+import { SettingsController } from '../settings/settings.controller';
+import { SettingsService } from '../settings/settings.service';
 
 @Module({
   imports: [
@@ -29,8 +31,8 @@ import { MailService } from '../enquiries/mail.service';
       },
     }),
   ],
-  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController],
-  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService],
+  controllers: [AuthController, PaymentsController, AdminController, EnquiriesController, AdminEnquiriesController, SettingsController],
+  providers: [AuthService, MembershipService, SmsService, PaymentsService, EnquiriesService, MailService, SettingsService],
   exports: [AuthService],
 })
 export class AuthModule {}

@@ -1,19 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { AgeCategory, FeeStatus, PaymentMethod, Prisma } from '@prisma/client';
+import { FeeStatus, PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { PlansService, planEnd } from '../plans/plans.module';
-
-const WHATSAPP_ENV: Record<AgeCategory, string> = {
-  AGE_4_9: 'WHATSAPP_GROUP_4_9',
-  AGE_10_15: 'WHATSAPP_GROUP_10_15',
-  AGE_16_18: 'WHATSAPP_GROUP_16_18',
-  AGE_19_PLUS: 'WHATSAPP_GROUP_19_PLUS',
-};
-
-/** The age-group WhatsApp invite link configured in backend/.env, if any. */
-export function whatsappLink(category: AgeCategory) {
-  return process.env[WHATSAPP_ENV[category]] || null;
-}
 
 /** Everything about joining, switching and activating plans, shared by players, the admin and payments. */
 @Injectable()

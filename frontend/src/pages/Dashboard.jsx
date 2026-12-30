@@ -5,11 +5,12 @@ import {
 } from 'lucide-react';
 import crest from '../assets/crest.png';
 import { Reveal, Kicker } from '../components/ui';
-import PayOnline from '../components/PayOnline';
+import PayUpi from '../components/PayUpi';
 import { me, getUser, clearSession, changePassword } from '../lib/api';
 import { PasswordInput } from './Login';
 import { formatDate } from '../lib/plans';
-import { ACADEMY, SQUAD_BY_CATEGORY, formatPrice } from '../data';
+import { SQUAD_BY_CATEGORY, formatPrice } from '../data';
+import { useAcademy } from '../lib/academy';
 
 const ROLE_LABEL = {
   SUPERADMIN: 'Super Admin',
@@ -20,6 +21,7 @@ const ROLE_LABEL = {
 const DAY = 24 * 60 * 60 * 1000;
 
 function PlayerView({ profile, refresh }) {
+  const ACADEMY = useAcademy();
   const reg = profile.registration;
   const fee = profile.fee;
   const due = profile.enrolled && fee?.status === 'PENDING' && fee.amount > 0; // nothing to pay until the academy approves
@@ -37,8 +39,8 @@ function PlayerView({ profile, refresh }) {
             <p>
               {reg?.confirmed ? 'Your place is confirmed — please complete the payment.' : 'Pay now to start your new plan, or pay at the academy (cash or UPI).'}
             </p>
+            {profile.upi && <PayUpi fee={fee} upi={profile.upi} onSent={refresh} />}
             <div className="dash-alert-actions">
-              {profile.onlinePayments && <PayOnline feeId={fee.id} amount={fee.amount} className="btn btn-ink" onPaid={refresh} />}
               <a className="btn btn-line-ink" href={`tel:${ACADEMY.phone}`}><Phone size={16} /> Call the academy</a>
             </div>
           </div>
@@ -201,7 +203,7 @@ export default function Dashboard() {
             <LayoutDashboard size={22} />
             <div>
               <b>Academy admin</b>
-              <p>Follow up enquiries, enrol players, record payments, and manage plans and staff. Coach tools cover attendance, marks, reviews, matches and photos.</p>
+              <p>Follow up enquiries, enrol players, record payments, and manage plans, staff, contact details and UPI. Coach tools cover attendance, marks, reviews, matches and photos.</p>
               <div className="dash-alert-actions">
                 <Link className="btn btn-gold" to="/admin">Open admin</Link>
                 <Link className="btn btn-line" to="/coach">Coach tools</Link>

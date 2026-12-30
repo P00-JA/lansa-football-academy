@@ -6,11 +6,11 @@ A production-oriented MVP based on the supplied requirements.
 - Frontend: React + Vite + React Router + Tailwind CSS + Framer Motion
 - Backend: NestJS + Prisma + PostgreSQL
 - Auth: JWT + role-based access control
-- Payments: parents pay online with Razorpay (set `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`) or at the academy; the Super Admin records offline payments
+- Payments: members pay by UPI (ID or QR set in Admin → Settings) and send their reference number, or pay at the academy; the Super Admin checks and marks fees paid
 - Joining: enquiry → call back → free trial → admin approves → family completes a private enrolment link (or the admin fills it in)
 - Login: email or phone number + password; one-time SMS codes are optional (`SMS_PROVIDER`: msg91 or twilio)
 - Plans: managed by the Super Admin at `/admin` → Plans (five default plans are created on first start)
-- WhatsApp: set `WHATSAPP_GROUP_*` invite links; confirmed players see their squad's link
+- WhatsApp groups, phone and Instagram: set in Admin → Settings; confirmed players see their squad's group link
 
 ## Roles
 - SUPERADMIN: all academy data, fee status, reminders/call action, gallery/matches

@@ -85,6 +85,24 @@ enum EnquiryStatus {
   CLOSED
 }
 
+/// One row (id "main"): details the Super Admin edits under Admin > Settings.
+model AcademySettings {
+  id            String   @id
+  phone         String?
+  whatsapp      String?
+  instagram     String?
+  waGroup4to9   String?
+  waGroup10to15 String?
+  waGroup16to18 String?
+  waGroup19plus String?
+  upiId         String?
+  upiName       String?
+  /// QR picture as a data URL.
+  upiQr         String?
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+}
+
 /// Someone asking to join. No account exists until the academy approves and the player is enrolled.
 model Enquiry {
   id              String        @id @default(cuid())
@@ -204,6 +222,9 @@ model FeePayment {
   providerOrderId String?        @unique
   /// Razorpay payment id, or a receipt / UPI reference recorded by the admin.
   providerRef     String?
+  /// UPI reference the member says they paid with. The admin checks it before marking the fee paid.
+  claimedRef      String?
+  claimedAt       DateTime?
   createdAt       DateTime       @default(now())
 
   student      Student       @relation(fields: [studentId], references: [id])

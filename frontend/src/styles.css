@@ -906,3 +906,20 @@ html { -webkit-tap-highlight-color: transparent; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .marquee-track { animation: none; }
 }
+
+/* ---------- UPI payments and admin settings ---------- */
+.upi-box { width: 100%; max-width: 400px; display: grid; gap: 12px; margin-top: 8px; padding: 18px; border-radius: var(--radius); background: var(--ink-2); color: var(--text); border: 1px solid var(--line-strong); }
+.upi-box p, .dash-alert .upi-box p { color: var(--text); font-size: 15px; }
+.upi-box p.muted, .dash-alert .upi-box p.muted { color: var(--muted); font-size: 13px; }
+.upi-box form { display: grid; gap: 12px; }
+.upi-box .btn { margin-top: 0; }
+.upi-qr { display: block; width: 100%; max-width: 220px; height: auto; margin: 0 auto; border-radius: 12px; background: #fff; }
+.settings .upi-qr { margin: 10px 0 0; }
+.upi-id { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-family: var(--f-mono); overflow-wrap: anywhere; }
+.upi-app { display: none; }
+@media (pointer: coarse) { .upi-app { display: inline-flex; } }
+.settings { display: grid; gap: 18px; max-width: 640px; }
+.settings .admin-card { display: grid; gap: 14px; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }

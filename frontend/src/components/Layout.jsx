@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu, X, Phone, Mail, MessageCircle, ArrowUpRight, House, CalendarDays, Plus, Images, UserRound } from 'lucide-react';
 import crest from '../assets/crest.png';
-import { NAV, ACADEMY } from '../data';
+import { NAV } from '../data';
 import { Instagram, Youtube } from './ui';
 import { getUser } from '../lib/api';
+import { useAcademy } from '../lib/academy';
 
 function Nav() {
   const [open, setOpen] = useState(false);
@@ -56,6 +57,7 @@ function Nav() {
 }
 
 function Footer() {
+  const ACADEMY = useAcademy();
   const year = new Date().getFullYear();
   return (
     <footer className="footer">
